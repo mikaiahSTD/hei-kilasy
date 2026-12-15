@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -64,10 +65,10 @@ public class GradeReport {
             @JsonInclude(JsonInclude.Include.NON_NULL) String feedback) {
     }
 
-    public StudentTranscript build(long studentId) {
+    public Optional<StudentTranscript> build(long studentId) {
         List<Map<String, Object>> students = jdbcTemplate.queryForList("SELECT * FROM student WHERE id = ?", studentId);
         if (students.isEmpty()) {
-            return null;
+            return Optional.empty();
         }
         Map<String, Object> student = students.get(0);
 
@@ -90,14 +91,14 @@ public class GradeReport {
             }
         }
 
-        return new StudentTranscript(
+        return Optional.of(new StudentTranscript(
                 (String) student.get("reference"),
                 (String) student.get("full_name"),
                 (String) student.get("email"),
                 (String) student.get("cohort"),
                 lines,
                 gradedCount == 0 ? null
-                        : totalGrade.divide(BigDecimal.valueOf(gradedCount), AVERAGE_DECIMALS, RoundingMode.HALF_UP));
+                        : totalGrade.divide(BigDecimal.valueOf(gradedCount), AVERAGE_DECIMALS, RoundingMode.HALF_UP)));
     }
 
     private TranscriptLine lineOf(Map<String, Object> reportRow) {

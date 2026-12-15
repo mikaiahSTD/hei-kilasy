@@ -104,6 +104,18 @@ class ExerciseCharacterizationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("a body whose fields have the wrong type is rejected")
+    void rejectsABodyOfTheWrongType() throws Exception {
+        mockMvc.perform(post("/exercises")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "Durée textuelle", "durationMinutes": "longtemps"}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().json("""
+                        {"error": "Le corps de la requête est invalide"}""", true));
+    }
+
+    @Test
     @DisplayName("the deadline must be in the future")
     void rejectsPastDeadline() throws Exception {
         mockMvc.perform(post("/exercises")

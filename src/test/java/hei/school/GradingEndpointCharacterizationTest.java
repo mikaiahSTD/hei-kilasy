@@ -193,7 +193,9 @@ class GradingEndpointCharacterizationTest extends PostgresIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"points": "beaucoup"}"""))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().json("""
+                        {"error": "Le corps de la requête est invalide"}""", true));
     }
 
     private BigDecimal rawPointsOf(long submissionId) {
