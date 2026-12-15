@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import hei.school.domain.Exercise;
@@ -16,7 +17,6 @@ import hei.school.domain.Student;
 import hei.school.domain.Submission;
 import hei.school.domain.SubmissionNotFoundException;
 import hei.school.domain.SubmissionToGrade;
-import hei.school.notification.SmsGradeNotifier;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,9 +40,10 @@ class GradingServiceTest {
             2, 1, 1, "public class BubbleSort {}", null, LocalDateTime.of(2026, 11, 11, 2, 0), null, null);
 
     private final InMemoryGradeableSubmissions submissions = new InMemoryGradeableSubmissions();
-    private final RecordingNotifier notifier = new RecordingNotifier();
+    private final RecordingNotifier emailNotifier = new RecordingNotifier();
+    private final RecordingNotifier smsNotifier = new RecordingNotifier();
     private final GradingService gradingService =
-            new GradingService(submissions, notifier, new SmsGradeNotifier());
+            new GradingService(submissions, List.of(emailNotifier, smsNotifier));
 
     @Test
     @DisplayName("the points of the teacher give the grade out of 20")
@@ -87,9 +88,20 @@ class GradingServiceTest {
 
         Grade grade = gradingService.grade(1, 16.0, "Correct");
 
-        assertThat(notifier.notifications()).hasSize(1);
-        assertThat(notifier.notifications().get(0).student()).isEqualTo(STUDENT);
-        assertThat(notifier.notifications().get(0).grade()).isEqualTo(grade);
+        assertThat(emailNotifier.notifications()).hasSize(1);
+        assertThat(emailNotifier.notifications().get(0).student()).isEqualTo(STUDENT);
+        assertThat(emailNotifier.notifications().get(0).grade()).isEqualTo(grade);
+    }
+
+    @Test
+    @DisplayName("every channel is notified, and a new one needs no change in the grading")
+    void notifiesEveryChannel() {
+        submissions.give(new SubmissionToGrade(ON_TIME_SUBMISSION, EXERCISE, STUDENT));
+
+        gradingService.grade(1, 16.0, "Correct");
+
+        assertThat(emailNotifier.notifications()).hasSize(1);
+        assertThat(smsNotifier.notifications()).hasSize(1);
     }
 
     @Test

@@ -3,6 +3,7 @@ package hei.school.service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import hei.school.domain.Exercise;
 import hei.school.domain.Grade;
@@ -13,7 +14,6 @@ import hei.school.domain.Lateness;
 import hei.school.domain.Student;
 import hei.school.domain.SubmissionNotFoundException;
 import hei.school.domain.SubmissionToGrade;
-import hei.school.notification.SmsGradeNotifier;
 
 import org.springframework.stereotype.Service;
 
@@ -28,14 +28,11 @@ import org.springframework.stereotype.Service;
 public class GradingService {
 
     private final GradeableSubmissions submissions;
-    private final GradeNotifier emailNotifier;
-    private final SmsGradeNotifier smsNotifier;
+    private final List<GradeNotifier> notifiers;
 
-    public GradingService(GradeableSubmissions submissions, GradeNotifier emailNotifier,
-                           SmsGradeNotifier smsNotifier) {
+    public GradingService(GradeableSubmissions submissions, List<GradeNotifier> notifiers) {
         this.submissions = submissions;
-        this.emailNotifier = emailNotifier;
-        this.smsNotifier = smsNotifier;
+        this.notifiers = notifiers;
     }
 
     /**
@@ -76,7 +73,6 @@ public class GradingService {
     }
 
     private void notifyStudent(Student student, Grade grade) {
-        emailNotifier.gradePublished(student, grade);
-        smsNotifier.gradePublished(student, grade);
+        notifiers.forEach(notifier -> notifier.gradePublished(student, grade));
     }
 }

@@ -6,6 +6,7 @@ import hei.school.service.GradeNotifier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.annotation.Order;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Component;
  * that is down is logged but does not fail the grading: the grade is already saved.
  */
 @Component
+@Order(1)
 public class EmailGradeNotifier implements GradeNotifier {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EmailGradeNotifier.class);
