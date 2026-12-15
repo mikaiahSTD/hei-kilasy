@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Optional;
 
 import hei.school.domain.Exercise;
+import hei.school.domain.FixedDeadline;
 import hei.school.domain.Grades;
-import hei.school.domain.Lateness;
 import hei.school.domain.Student;
 import hei.school.domain.StudentExercise;
 import hei.school.domain.StudentNotFoundException;
@@ -81,7 +81,8 @@ public class TranscriptService {
         }
 
         Submission submission = maybeSubmission.get();
-        boolean late = Lateness.isLate(exercise.deadline(), submission.submittedAt());
+        FixedDeadline window = exercise.window();
+        boolean late = window.isLate(submission.submittedAt());
         Long timeUsedMinutes = timeUsedMinutes(exercise, studentExercise, submission);
         if (submission.rawPoints() == null) {
             return new TranscriptEntry(exercise.title(), exercise.deadline(), exercise.durationMinutes(),
@@ -90,7 +91,7 @@ public class TranscriptService {
 
         BigDecimal grade = Grades.applyPenalty(
                 Grades.gradeOutOf20(submission.rawPoints(), exercise.maxPoints()),
-                Lateness.penaltyRate(exercise.deadline(), submission.submittedAt()));
+                window.penaltyRate(submission.submittedAt()));
         return new TranscriptEntry(exercise.title(), exercise.deadline(), exercise.durationMinutes(),
                 submission.submittedAt(), late, timeUsedMinutes, "CORRIGÉ", grade, submission.feedback());
     }

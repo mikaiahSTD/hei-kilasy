@@ -22,4 +22,13 @@ public record Exercise(
         BigDecimal maxPoints,
         LocalDate deadline,
         Integer durationMinutes) {
+
+    /**
+     * The window during which the students may submit this exercise.
+     *
+     * @return the window that closes on the day of the deadline
+     */
+    public FixedDeadline window() {
+        return new FixedDeadline(deadline);
+    }
 }

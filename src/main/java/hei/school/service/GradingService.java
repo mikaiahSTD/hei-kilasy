@@ -1,16 +1,15 @@
 package hei.school.service;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import hei.school.domain.Exercise;
+import hei.school.domain.FixedDeadline;
 import hei.school.domain.Grade;
 import hei.school.domain.Grades;
 import hei.school.domain.InvalidGradeException;
 import hei.school.domain.InvalidRequestException;
-import hei.school.domain.Lateness;
 import hei.school.domain.Student;
 import hei.school.domain.Submission;
 import hei.school.domain.SubmissionNotFoundException;
@@ -62,12 +61,12 @@ public class GradingService {
             throw new InvalidGradeException(maxPoints);
         }
 
-        LocalDate deadline = exercise.deadline();
         LocalDateTime submittedAt = submission.submittedAt();
+        FixedDeadline window = exercise.window();
         BigDecimal gradeOutOf20 = Grades.applyPenalty(
                 Grades.gradeOutOf20(rawPoints, maxPoints),
-                Lateness.penaltyRate(deadline, submittedAt));
-        boolean late = Lateness.isLate(deadline, submittedAt);
+                window.penaltyRate(submittedAt));
+        boolean late = window.isLate(submittedAt);
 
         submissions.saveGrade(submissionId, rawPoints, feedback);
 

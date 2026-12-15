@@ -11,7 +11,6 @@ import hei.school.domain.ExerciseNotStartedException;
 import hei.school.domain.ExerciseTimeExpiredException;
 import hei.school.domain.Grades;
 import hei.school.domain.InvalidRequestException;
-import hei.school.domain.Lateness;
 import hei.school.domain.StudentNotFoundException;
 import hei.school.domain.Submission;
 import hei.school.domain.SubmissionNotFoundException;
@@ -81,7 +80,7 @@ public class SubmissionService {
 
         LocalDateTime submittedAt = LocalDateTime.now();
         checkCountdown(exercise, studentId, submittedAt);
-        boolean late = Lateness.isLate(exercise.deadline(), submittedAt);
+        boolean late = exercise.window().isLate(submittedAt);
 
         long submissionId = submissionRepository.insert(exerciseId, studentId, content, repoUrl, submittedAt);
         return new SubmissionReceipt(submissionId, submittedAt, late);
@@ -104,7 +103,7 @@ public class SubmissionService {
                 submission,
                 exercise,
                 gradeOf(submission, exercise),
-                Lateness.isLate(exercise.deadline(), submission.submittedAt()));
+                exercise.window().isLate(submission.submittedAt()));
     }
 
     /** The grade of a graded submission, {@code null} when the submission is not graded yet. */
@@ -114,7 +113,7 @@ public class SubmissionService {
         }
         return Grades.applyPenalty(
                 Grades.gradeOutOf20(submission.rawPoints(), exercise.maxPoints()),
-                Lateness.penaltyRate(exercise.deadline(), submission.submittedAt()));
+                exercise.window().penaltyRate(submission.submittedAt()));
     }
 
     private void checkCountdown(Exercise exercise, long studentId, LocalDateTime submittedAt) {

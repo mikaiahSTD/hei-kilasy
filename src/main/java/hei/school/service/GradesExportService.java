@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Locale;
 
 import hei.school.domain.ExportedGrade;
+import hei.school.domain.FixedDeadline;
 import hei.school.domain.Grades;
-import hei.school.domain.Lateness;
 
 import org.springframework.stereotype.Service;
 
@@ -45,6 +45,7 @@ public class GradesExportService {
     }
 
     private String rowOf(ExportedGrade exportedGrade) {
+        FixedDeadline window = new FixedDeadline(exportedGrade.deadline());
         return exportedGrade.reference() + ';'
                 + exportedGrade.studentName() + ';'
                 + exportedGrade.email() + ';'
@@ -52,18 +53,18 @@ public class GradesExportService {
                 + exportedGrade.exerciseTitle() + ';'
                 + (exportedGrade.deadline() == null ? "" : exportedGrade.deadline()) + ';'
                 + formatSubmittedAt(exportedGrade.submittedAt()) + ';'
-                + (Lateness.isLate(exportedGrade.deadline(), exportedGrade.submittedAt()) ? "oui" : "non") + ';'
-                + noteOf(exportedGrade);
+                + (window.isLate(exportedGrade.submittedAt()) ? "oui" : "non") + ';'
+                + noteOf(exportedGrade, window);
     }
 
     /** The grade of the submission, empty when it is not graded yet. */
-    private String noteOf(ExportedGrade exportedGrade) {
+    private String noteOf(ExportedGrade exportedGrade, FixedDeadline window) {
         if (exportedGrade.rawPoints() == null) {
             return "";
         }
         BigDecimal grade = Grades.applyPenalty(
                 Grades.gradeOutOf20(exportedGrade.rawPoints(), exportedGrade.maxPoints()),
-                Lateness.penaltyRate(exportedGrade.deadline(), exportedGrade.submittedAt()));
+                window.penaltyRate(exportedGrade.submittedAt()));
         return grade.toPlainString().replace('.', ',');
     }
 
