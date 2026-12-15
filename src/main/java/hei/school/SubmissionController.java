@@ -2,7 +2,6 @@ package hei.school;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -23,12 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class SubmissionController {
-
-    private static final int GRADE_SCALE = 20;
-    private static final double PENALTY_PER_DAY = 0.10;
-    private static final double MAX_PENALTY_RATE = 0.50;
-    private static final long MINUTES_PER_DAY = 1440;
-    private static final double GRADE_DECIMAL_FACTOR = 10;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -119,15 +112,13 @@ public class SubmissionController {
         result.put("submittedAt", submittedAt);
         result.put("late", deadline != null && submittedAt.toLocalDate().isAfter(deadline));
         if (submission.get("raw_points") != null) {
-            double rawPoints = ((BigDecimal) submission.get("raw_points")).doubleValue();
-            double maxPoints = ((BigDecimal) submission.get("max_points")).doubleValue();
-            result.put("rawPoints", rawPoints);
-            long minutesLate = deadline == null ? 0
-                    : Duration.between(deadline.plusDays(1).atStartOfDay(), submittedAt).toMinutes();
-            long daysLate = minutesLate <= 0 ? 0 : (minutesLate + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
-            double penaltyRate = Math.min(daysLate * PENALTY_PER_DAY, MAX_PENALTY_RATE);
-            result.put("grade", Math.round(rawPoints / maxPoints * GRADE_SCALE * (1 - penaltyRate) * GRADE_DECIMAL_FACTOR)
-                    / GRADE_DECIMAL_FACTOR);
+            BigDecimal rawPoints = (BigDecimal) submission.get("raw_points");
+            BigDecimal maxPoints = (BigDecimal) submission.get("max_points");
+            result.put("rawPoints", rawPoints.doubleValue());
+            BigDecimal grade = Grades.applyPenalty(
+                    Grades.gradeOutOf20(rawPoints, maxPoints),
+                    Lateness.penaltyRate(deadline, submittedAt));
+            result.put("grade", grade.doubleValue());
             result.put("feedback", submission.get("feedback"));
         }
         return ResponseEntity.ok(result);
@@ -164,12 +155,9 @@ public class SubmissionController {
         boolean late = deadline != null && submittedAt.toLocalDate().isAfter(deadline);
 
         // grade out of 20, minus 10% per started day of delay (max 50%)
-        long minutesLate = deadline == null ? 0
-                : Duration.between(deadline.plusDays(1).atStartOfDay(), submittedAt).toMinutes();
-        long daysLate = minutesLate <= 0 ? 0 : (minutesLate + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
-        double penaltyRate = Math.min(daysLate * PENALTY_PER_DAY, MAX_PENALTY_RATE);
-        double grade = Math.round(points / maxPoints * GRADE_SCALE * (1 - penaltyRate) * GRADE_DECIMAL_FACTOR)
-                / GRADE_DECIMAL_FACTOR;
+        BigDecimal grade = Grades.applyPenalty(
+                Grades.gradeOutOf20(BigDecimal.valueOf(points), BigDecimal.valueOf(maxPoints)),
+                Lateness.penaltyRate(deadline, submittedAt));
 
         // notify the student by email
         String studentFullName = (String) submission.get("full_name");

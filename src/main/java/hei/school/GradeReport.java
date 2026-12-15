@@ -22,11 +22,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class GradeReport {
 
-    private static final BigDecimal GRADE_SCALE = new BigDecimal("20");
-    private static final BigDecimal PENALTY_PER_DAY = new BigDecimal("0.1");
-    private static final int MAX_PENALTY_DAYS = 5;
-    private static final long MINUTES_PER_DAY = 1440;
-    private static final int GRADE_DECIMALS = 1;
     private static final int AVERAGE_DECIMALS = 2;
 
     @Autowired
@@ -79,15 +74,9 @@ public class GradeReport {
                 } else {
                     BigDecimal rawPoints = (BigDecimal) reportRow.get("raw_points");
                     BigDecimal maxPoints = (BigDecimal) reportRow.get("max_points");
-                    long minutesLate = deadline == null ? 0
-                            : Duration.between(deadline.plusDays(1).atStartOfDay(), submittedAt).toMinutes();
-                    long daysLate = minutesLate <= 0 ? 0 : (minutesLate + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
-                    BigDecimal penaltyRate = BigDecimal.valueOf(Math.min(daysLate, MAX_PENALTY_DAYS))
-                            .multiply(PENALTY_PER_DAY);
-                    BigDecimal grade = rawPoints.multiply(GRADE_SCALE)
-                            .divide(maxPoints, GRADE_DECIMALS, RoundingMode.HALF_UP)
-                            .multiply(BigDecimal.ONE.subtract(penaltyRate))
-                            .setScale(GRADE_DECIMALS, RoundingMode.HALF_UP);
+                    BigDecimal grade = Grades.applyPenalty(
+                            Grades.gradeOutOf20(rawPoints, maxPoints),
+                            Lateness.penaltyRate(deadline, submittedAt));
                     line.put("status", "CORRIGÉ");
                     line.put("grade", grade);
                     line.put("feedback", reportRow.get("feedback"));

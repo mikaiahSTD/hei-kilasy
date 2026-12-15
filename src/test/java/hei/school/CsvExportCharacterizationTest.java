@@ -58,10 +58,10 @@ class CsvExportCharacterizationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    @DisplayName("current behavior: the export truncates the grade while the transcript rounds it half-up")
-    void currentBehaviorTruncatesTheGradeInTheExport() throws Exception {
-        // 27.5 out of 40 is 13.75: the transcript rounds it to 13.8, the export truncates it to 13.7.
-        assertThat(noteOf("STD24005", "Requêtes SQL avec jointures")).isEqualTo("13,7");
+    @DisplayName("the export rounds the grade half-up to one decimal, like the transcript")
+    void roundsTheGradeHalfUp() throws Exception {
+        // 27.5 out of 40 is 13.75: the export rounds it to 13.8, like the transcript.
+        assertThat(noteOf("STD24005", "Requêtes SQL avec jointures")).isEqualTo("13,8");
     }
 
     @Test
