@@ -13,9 +13,7 @@ import hei.school.domain.Lateness;
 import hei.school.domain.Student;
 import hei.school.domain.SubmissionNotFoundException;
 import hei.school.domain.SubmissionToGrade;
-import hei.school.notification.EmailGradeNotifier;
 import hei.school.notification.SmsGradeNotifier;
-import hei.school.persistence.JdbcSubmissionRepository;
 
 import org.springframework.stereotype.Service;
 
@@ -29,13 +27,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class GradingService {
 
-    private final JdbcSubmissionRepository submissionRepository;
-    private final EmailGradeNotifier emailNotifier;
+    private final GradeableSubmissions submissions;
+    private final GradeNotifier emailNotifier;
     private final SmsGradeNotifier smsNotifier;
 
-    public GradingService(JdbcSubmissionRepository submissionRepository, EmailGradeNotifier emailNotifier,
+    public GradingService(GradeableSubmissions submissions, GradeNotifier emailNotifier,
                            SmsGradeNotifier smsNotifier) {
-        this.submissionRepository = submissionRepository;
+        this.submissions = submissions;
         this.emailNotifier = emailNotifier;
         this.smsNotifier = smsNotifier;
     }
@@ -54,7 +52,7 @@ public class GradingService {
         if (points == null) {
             throw new InvalidRequestException("points est obligatoire");
         }
-        SubmissionToGrade submissionToGrade = submissionRepository.findToGrade(submissionId)
+        SubmissionToGrade submissionToGrade = submissions.findToGrade(submissionId)
                 .orElseThrow(() -> new SubmissionNotFoundException(submissionId));
         Exercise exercise = submissionToGrade.exercise();
         BigDecimal maxPoints = exercise.maxPoints();
@@ -70,7 +68,7 @@ public class GradingService {
                 Lateness.penaltyRate(deadline, submittedAt));
         boolean late = Lateness.isLate(deadline, submittedAt);
 
-        submissionRepository.saveGrade(submissionId, rawPoints, feedback);
+        submissions.saveGrade(submissionId, rawPoints, feedback);
 
         Grade grade = new Grade(submissionId, exercise.title(), rawPoints, maxPoints, gradeOutOf20, late, feedback);
         notifyStudent(submissionToGrade.student(), grade);

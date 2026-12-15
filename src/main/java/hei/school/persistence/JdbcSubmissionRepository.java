@@ -10,6 +10,7 @@ import hei.school.domain.Student;
 import hei.school.domain.Submission;
 import hei.school.domain.SubmissionToGrade;
 import hei.school.domain.SubmissionWithExercise;
+import hei.school.service.GradeableSubmissions;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Repository;
  * <p>This repository is the only place that knows the columns of the {@code submission} table.
  */
 @Repository
-public class JdbcSubmissionRepository {
+public class JdbcSubmissionRepository implements GradeableSubmissions {
 
     private static final String FIND_TO_GRADE = """
             SELECT s.id AS submission_id, s.exercise_id, s.student_id, s.content, s.repo_url,
@@ -54,6 +55,7 @@ public class JdbcSubmissionRepository {
      * @param submissionId the submission to read
      * @return the submission, empty when it does not exist
      */
+    @Override
     public Optional<SubmissionToGrade> findToGrade(long submissionId) {
         List<SubmissionToGrade> submissions = jdbcTemplate.query(FIND_TO_GRADE, (resultSet, rowNumber) ->
                 new SubmissionToGrade(
@@ -98,6 +100,7 @@ public class JdbcSubmissionRepository {
      * @param points the points given by the teacher
      * @param feedback the comment of the teacher
      */
+    @Override
     public void saveGrade(long submissionId, BigDecimal points, String feedback) {
         jdbcTemplate.update("UPDATE submission SET raw_points = ?, feedback = ?, graded_at = now() WHERE id = ?",
                 points, feedback, submissionId);
