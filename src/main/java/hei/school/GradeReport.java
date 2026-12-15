@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Date;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -21,6 +22,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class GradeReport {
 
+    private static final BigDecimal GRADE_SCALE = new BigDecimal("20");
+    private static final BigDecimal PENALTY_PER_DAY = new BigDecimal("0.1");
+    private static final int MAX_PENALTY_DAYS = 5;
+    private static final long MINUTES_PER_DAY = 1440;
+    private static final int GRADE_DECIMALS = 1;
+    private static final int AVERAGE_DECIMALS = 2;
+
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
@@ -31,7 +39,7 @@ public class GradeReport {
         }
         Map<String, Object> student = students.get(0);
 
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+        List<Map<String, Object>> reportRows = jdbcTemplate.queryForList(
                 "SELECT e.title, e.deadline, e.duration_minutes, e.max_points, s.id AS submission_id, s.submitted_at, s.raw_points, s.feedback, es.started_at "
                         + "FROM exercise e LEFT JOIN submission s ON s.exercise_id = e.id AND s.student_id = ? "
                         + "LEFT JOIN exercise_start es ON es.exercise_id = e.id AND es.student_id = ? "
@@ -39,18 +47,18 @@ public class GradeReport {
                 studentId, studentId);
 
         List<Map<String, Object>> lines = new ArrayList<>();
-        BigDecimal total = BigDecimal.ZERO;
-        int graded = 0;
-        for (Map<String, Object> row : rows) {
+        BigDecimal totalGrade = BigDecimal.ZERO;
+        int gradedCount = 0;
+        for (Map<String, Object> reportRow : reportRows) {
             Map<String, Object> line = new LinkedHashMap<>();
-            LocalDate deadline = row.get("deadline") == null ? null : ((Date) row.get("deadline")).toLocalDate();
-            line.put("exercise", row.get("title"));
+            LocalDate deadline = reportRow.get("deadline") == null ? null : ((Date) reportRow.get("deadline")).toLocalDate();
+            line.put("exercise", reportRow.get("title"));
             line.put("deadline", deadline);
-            if (row.get("duration_minutes") != null) {
-                line.put("durationMinutes", row.get("duration_minutes"));
+            if (reportRow.get("duration_minutes") != null) {
+                line.put("durationMinutes", reportRow.get("duration_minutes"));
             }
 
-            if (row.get("submission_id") == null) {
+            if (reportRow.get("submission_id") == null) {
                 if (deadline != null && deadline.isBefore(LocalDate.now())) {
                     line.put("status", "NON RENDU");
                 } else {
@@ -58,30 +66,33 @@ public class GradeReport {
                 }
                 line.put("grade", null);
             } else {
-                LocalDateTime submittedAt = ((Timestamp) row.get("submitted_at")).toLocalDateTime();
+                LocalDateTime submittedAt = ((Timestamp) reportRow.get("submitted_at")).toLocalDateTime();
                 line.put("submittedAt", submittedAt);
                 line.put("late", deadline != null && submittedAt.toLocalDate().isAfter(deadline));
-                if (row.get("duration_minutes") != null && row.get("started_at") != null) {
-                    LocalDateTime startedAt = ((Timestamp) row.get("started_at")).toLocalDateTime();
-                    line.put("timeUsedMinutes", java.time.Duration.between(startedAt, submittedAt).toMinutes());
+                if (reportRow.get("duration_minutes") != null && reportRow.get("started_at") != null) {
+                    LocalDateTime startedAt = ((Timestamp) reportRow.get("started_at")).toLocalDateTime();
+                    line.put("timeUsedMinutes", Duration.between(startedAt, submittedAt).toMinutes());
                 }
-                if (row.get("raw_points") == null) {
+                if (reportRow.get("raw_points") == null) {
                     line.put("status", "EN ATTENTE DE CORRECTION");
                     line.put("grade", null);
                 } else {
-                    BigDecimal raw = (BigDecimal) row.get("raw_points");
-                    BigDecimal max = (BigDecimal) row.get("max_points");
+                    BigDecimal rawPoints = (BigDecimal) reportRow.get("raw_points");
+                    BigDecimal maxPoints = (BigDecimal) reportRow.get("max_points");
                     long minutesLate = deadline == null ? 0
-                            : java.time.Duration.between(deadline.plusDays(1).atStartOfDay(), submittedAt).toMinutes();
-                    long daysLate = minutesLate <= 0 ? 0 : (minutesLate + 1439) / 1440;
-                    BigDecimal penalty = BigDecimal.valueOf(Math.min(daysLate, 5)).multiply(new BigDecimal("0.1"));
-                    BigDecimal grade = raw.multiply(new BigDecimal("20")).divide(max, 1, RoundingMode.HALF_UP)
-                            .multiply(BigDecimal.ONE.subtract(penalty)).setScale(1, RoundingMode.HALF_UP);
+                            : Duration.between(deadline.plusDays(1).atStartOfDay(), submittedAt).toMinutes();
+                    long daysLate = minutesLate <= 0 ? 0 : (minutesLate + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
+                    BigDecimal penaltyRate = BigDecimal.valueOf(Math.min(daysLate, MAX_PENALTY_DAYS))
+                            .multiply(PENALTY_PER_DAY);
+                    BigDecimal grade = rawPoints.multiply(GRADE_SCALE)
+                            .divide(maxPoints, GRADE_DECIMALS, RoundingMode.HALF_UP)
+                            .multiply(BigDecimal.ONE.subtract(penaltyRate))
+                            .setScale(GRADE_DECIMALS, RoundingMode.HALF_UP);
                     line.put("status", "CORRIGÉ");
                     line.put("grade", grade);
-                    line.put("feedback", row.get("feedback"));
-                    total = total.add(grade);
-                    graded++;
+                    line.put("feedback", reportRow.get("feedback"));
+                    totalGrade = totalGrade.add(grade);
+                    gradedCount++;
                 }
             }
             lines.add(line);
@@ -93,7 +104,8 @@ public class GradeReport {
         report.put("email", student.get("email"));
         report.put("cohort", student.get("cohort"));
         report.put("exercises", lines);
-        report.put("average", graded == 0 ? null : total.divide(new BigDecimal(graded), 2, RoundingMode.HALF_UP));
+        report.put("average", gradedCount == 0 ? null
+                : totalGrade.divide(BigDecimal.valueOf(gradedCount), AVERAGE_DECIMALS, RoundingMode.HALF_UP));
         return report;
     }
 }
