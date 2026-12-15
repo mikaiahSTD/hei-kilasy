@@ -8,9 +8,10 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,7 +28,43 @@ public class GradeReport {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    public Map<String, Object> build(long studentId) {
+    /**
+     * The transcript of a student.
+     *
+     * @param reference the school reference of the student
+     * @param student the name of the student
+     * @param email the email of the student
+     * @param cohort the promotion of the student
+     * @param exercises one line per exercise of the school
+     * @param average the average of the graded exercises, {@code null} when nothing is graded yet
+     */
+    public record StudentTranscript(
+            String reference,
+            String student,
+            String email,
+            String cohort,
+            List<TranscriptLine> exercises,
+            BigDecimal average) {
+    }
+
+    /**
+     * One line of the transcript: an exercise and what the student did with it.
+     *
+     * <p>The fields that do not apply to the line are absent from the JSON, not null.
+     */
+    public record TranscriptLine(
+            String exercise,
+            LocalDate deadline,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer durationMinutes,
+            @JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime submittedAt,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean late,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long timeUsedMinutes,
+            String status,
+            BigDecimal grade,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String feedback) {
+    }
+
+    public StudentTranscript build(long studentId) {
         List<Map<String, Object>> students = jdbcTemplate.queryForList("SELECT * FROM student WHERE id = ?", studentId);
         if (students.isEmpty()) {
             return null;
@@ -41,60 +78,61 @@ public class GradeReport {
                         + "ORDER BY e.deadline",
                 studentId, studentId);
 
-        List<Map<String, Object>> lines = new ArrayList<>();
+        List<TranscriptLine> lines = new ArrayList<>();
         BigDecimal totalGrade = BigDecimal.ZERO;
         int gradedCount = 0;
         for (Map<String, Object> reportRow : reportRows) {
-            Map<String, Object> line = new LinkedHashMap<>();
-            LocalDate deadline = reportRow.get("deadline") == null ? null : ((Date) reportRow.get("deadline")).toLocalDate();
-            line.put("exercise", reportRow.get("title"));
-            line.put("deadline", deadline);
-            if (reportRow.get("duration_minutes") != null) {
-                line.put("durationMinutes", reportRow.get("duration_minutes"));
-            }
-
-            if (reportRow.get("submission_id") == null) {
-                if (deadline != null && deadline.isBefore(LocalDate.now())) {
-                    line.put("status", "NON RENDU");
-                } else {
-                    line.put("status", "À RENDRE");
-                }
-                line.put("grade", null);
-            } else {
-                LocalDateTime submittedAt = ((Timestamp) reportRow.get("submitted_at")).toLocalDateTime();
-                line.put("submittedAt", submittedAt);
-                line.put("late", deadline != null && submittedAt.toLocalDate().isAfter(deadline));
-                if (reportRow.get("duration_minutes") != null && reportRow.get("started_at") != null) {
-                    LocalDateTime startedAt = ((Timestamp) reportRow.get("started_at")).toLocalDateTime();
-                    line.put("timeUsedMinutes", Duration.between(startedAt, submittedAt).toMinutes());
-                }
-                if (reportRow.get("raw_points") == null) {
-                    line.put("status", "EN ATTENTE DE CORRECTION");
-                    line.put("grade", null);
-                } else {
-                    BigDecimal rawPoints = (BigDecimal) reportRow.get("raw_points");
-                    BigDecimal maxPoints = (BigDecimal) reportRow.get("max_points");
-                    BigDecimal grade = Grades.applyPenalty(
-                            Grades.gradeOutOf20(rawPoints, maxPoints),
-                            Lateness.penaltyRate(deadline, submittedAt));
-                    line.put("status", "CORRIGÉ");
-                    line.put("grade", grade);
-                    line.put("feedback", reportRow.get("feedback"));
-                    totalGrade = totalGrade.add(grade);
-                    gradedCount++;
-                }
-            }
+            TranscriptLine line = lineOf(reportRow);
             lines.add(line);
+            if (line.grade() != null) {
+                totalGrade = totalGrade.add(line.grade());
+                gradedCount++;
+            }
         }
 
-        Map<String, Object> report = new LinkedHashMap<>();
-        report.put("reference", student.get("reference"));
-        report.put("student", student.get("full_name"));
-        report.put("email", student.get("email"));
-        report.put("cohort", student.get("cohort"));
-        report.put("exercises", lines);
-        report.put("average", gradedCount == 0 ? null
-                : totalGrade.divide(BigDecimal.valueOf(gradedCount), AVERAGE_DECIMALS, RoundingMode.HALF_UP));
-        return report;
+        return new StudentTranscript(
+                (String) student.get("reference"),
+                (String) student.get("full_name"),
+                (String) student.get("email"),
+                (String) student.get("cohort"),
+                lines,
+                gradedCount == 0 ? null
+                        : totalGrade.divide(BigDecimal.valueOf(gradedCount), AVERAGE_DECIMALS, RoundingMode.HALF_UP));
+    }
+
+    private TranscriptLine lineOf(Map<String, Object> reportRow) {
+        LocalDate deadline = reportRow.get("deadline") == null ? null : ((Date) reportRow.get("deadline")).toLocalDate();
+        Integer durationMinutes = (Integer) reportRow.get("duration_minutes");
+        String exerciseTitle = (String) reportRow.get("title");
+
+        if (reportRow.get("submission_id") == null) {
+            String status = deadline != null && deadline.isBefore(LocalDate.now()) ? "NON RENDU" : "À RENDRE";
+            return new TranscriptLine(exerciseTitle, deadline, durationMinutes, null, null, null, status, null, null);
+        }
+
+        LocalDateTime submittedAt = ((Timestamp) reportRow.get("submitted_at")).toLocalDateTime();
+        boolean late = Lateness.isLate(deadline, submittedAt);
+        Long timeUsedMinutes = timeUsedMinutes(durationMinutes, reportRow, submittedAt);
+
+        if (reportRow.get("raw_points") == null) {
+            return new TranscriptLine(exerciseTitle, deadline, durationMinutes, submittedAt, late, timeUsedMinutes,
+                    "EN ATTENTE DE CORRECTION", null, null);
+        }
+
+        BigDecimal rawPoints = (BigDecimal) reportRow.get("raw_points");
+        BigDecimal maxPoints = (BigDecimal) reportRow.get("max_points");
+        BigDecimal grade = Grades.applyPenalty(
+                Grades.gradeOutOf20(rawPoints, maxPoints),
+                Lateness.penaltyRate(deadline, submittedAt));
+        return new TranscriptLine(exerciseTitle, deadline, durationMinutes, submittedAt, late, timeUsedMinutes,
+                "CORRIGÉ", grade, (String) reportRow.get("feedback"));
+    }
+
+    private Long timeUsedMinutes(Integer durationMinutes, Map<String, Object> reportRow, LocalDateTime submittedAt) {
+        if (durationMinutes == null || reportRow.get("started_at") == null) {
+            return null;
+        }
+        LocalDateTime startedAt = ((Timestamp) reportRow.get("started_at")).toLocalDateTime();
+        return Duration.between(startedAt, submittedAt).toMinutes();
     }
 }

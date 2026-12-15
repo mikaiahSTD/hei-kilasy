@@ -224,6 +224,18 @@ class ExerciseCharacterizationTest extends PostgresIntegrationTest {
                         org.hamcrest.Matchers.startsWith("Temps écoulé : l'exercice durait 30 minutes et a été démarré à ")));
     }
 
+    @Test
+    @DisplayName("the list of exercises keeps its fields")
+    void listsTheExercises() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/exercises"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].title").value("Tri à bulles"))
+                .andExpect(jsonPath("$[0].maxPoints").value(20.0))
+                .andExpect(jsonPath("$[0].deadline").value("2026-11-10"))
+                .andExpect(jsonPath("$[0].durationMinutes").doesNotExist());
+    }
+
     private long insertTimedExercise(int durationMinutes) {
         Long id = jdbcTemplate.queryForObject(
                 "INSERT INTO exercise (teacher_id, title, description, max_points, deadline, duration_minutes) "

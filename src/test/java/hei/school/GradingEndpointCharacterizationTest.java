@@ -186,6 +186,16 @@ class GradingEndpointCharacterizationTest extends PostgresIntegrationTest {
         assertThat(rawPointsOf(1)).isEqualByComparingTo("16");
     }
 
+    @Test
+    @DisplayName("a body whose fields have the wrong type is rejected")
+    void rejectsABodyOfTheWrongType() throws Exception {
+        mockMvc.perform(put("/submissions/1/grade")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"points": "beaucoup"}"""))
+                .andExpect(status().isBadRequest());
+    }
+
     private BigDecimal rawPointsOf(long submissionId) {
         return jdbcTemplate.queryForObject(
                 "SELECT raw_points FROM submission WHERE id = ?", BigDecimal.class, submissionId);

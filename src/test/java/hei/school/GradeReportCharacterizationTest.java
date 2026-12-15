@@ -90,6 +90,18 @@ class GradeReportCharacterizationTest extends PostgresIntegrationTest {
                         {"error": "Étudiant introuvable"}""", true));
     }
 
+    @Test
+    @DisplayName("the list of students keeps the historical field names")
+    void listsTheStudents() throws Exception {
+        mockMvc.perform(get("/students"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].reference").value("STD24001"))
+                .andExpect(jsonPath("$[0].full_name").value("Alice"))
+                .andExpect(jsonPath("$[0].email").value("alice@etu.kilasy.test"))
+                .andExpect(jsonPath("$[0].cohort").value("L3-A"));
+    }
+
     private JsonNode firstLineOf(long studentId) throws Exception {
         return lineOf(studentId, 0);
     }
