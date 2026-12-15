@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -132,37 +133,67 @@ public class SubmissionController {
         double points = ((Number) body.get("points")).doubleValue();
         String feedback = (String) body.get("feedback");
 
-        List<Map<String, Object>> submissionRows = jdbcTemplate.queryForList(
-                "SELECT s.*, e.title, e.deadline, e.max_points, st.full_name, st.email, st.phone "
-                        + "FROM submission s JOIN exercise e ON e.id = s.exercise_id JOIN student st ON st.id = s.student_id "
-                        + "WHERE s.id = ?",
-                id);
-        if (submissionRows.isEmpty()) {
+        Optional<Map<String, Object>> submissionToGrade = findSubmissionToGrade(id);
+        if (submissionToGrade.isEmpty()) {
             return ResponseEntity.status(404).body(Map.of("error", "Soumission introuvable"));
         }
-        Map<String, Object> submission = submissionRows.get(0);
+        Map<String, Object> submission = submissionToGrade.get();
+
         double maxPoints = ((BigDecimal) submission.get("max_points")).doubleValue();
         if (points < 0 || points > maxPoints) {
             return ResponseEntity.badRequest().body(Map.of("error", "Les points doivent être entre 0 et " + maxPoints));
         }
 
-        jdbcTemplate.update("UPDATE submission SET raw_points = ?, feedback = ?, graded_at = now() WHERE id = ?",
-                points, feedback, id);
+        LocalDate deadline = deadlineOf(submission);
+        LocalDateTime submittedAt = submittedAtOf(submission);
+        BigDecimal grade = computeGrade(points, maxPoints, deadline, submittedAt);
 
-        LocalDate deadline = submission.get("deadline") == null ? null
+        saveGrade(id, points, feedback);
+        notifyStudent(submission, grade, feedback);
+
+        return ResponseEntity.ok(gradeResponse(id, points, maxPoints, grade, deadline, submittedAt, feedback));
+    }
+
+    private Optional<Map<String, Object>> findSubmissionToGrade(long submissionId) {
+        List<Map<String, Object>> submissionRows = jdbcTemplate.queryForList(
+                "SELECT s.*, e.title, e.deadline, e.max_points, st.full_name, st.email, st.phone "
+                        + "FROM submission s JOIN exercise e ON e.id = s.exercise_id JOIN student st ON st.id = s.student_id "
+                        + "WHERE s.id = ?",
+                submissionId);
+        return submissionRows.stream().findFirst();
+    }
+
+    private LocalDate deadlineOf(Map<String, Object> submission) {
+        return submission.get("deadline") == null ? null
                 : ((java.sql.Date) submission.get("deadline")).toLocalDate();
-        LocalDateTime submittedAt = ((Timestamp) submission.get("submitted_at")).toLocalDateTime();
-        boolean late = deadline != null && submittedAt.toLocalDate().isAfter(deadline);
+    }
 
-        // grade out of 20, minus 10% per started day of delay (max 50%)
-        BigDecimal grade = Grades.applyPenalty(
+    private LocalDateTime submittedAtOf(Map<String, Object> submission) {
+        return ((Timestamp) submission.get("submitted_at")).toLocalDateTime();
+    }
+
+    /** The grade out of 20, minus the penalty of the late submission. */
+    private BigDecimal computeGrade(double points, double maxPoints, LocalDate deadline, LocalDateTime submittedAt) {
+        return Grades.applyPenalty(
                 Grades.gradeOutOf20(BigDecimal.valueOf(points), BigDecimal.valueOf(maxPoints)),
                 Lateness.penaltyRate(deadline, submittedAt));
+    }
 
-        // notify the student by email
+    private void saveGrade(long submissionId, double points, String feedback) {
+        jdbcTemplate.update("UPDATE submission SET raw_points = ?, feedback = ?, graded_at = now() WHERE id = ?",
+                points, feedback, submissionId);
+    }
+
+    private void notifyStudent(Map<String, Object> submission, BigDecimal grade, String feedback) {
+        sendGradeEmail(submission, grade, feedback);
+        printGradeSms(submission, grade);
+    }
+
+    private void sendGradeEmail(Map<String, Object> submission, BigDecimal grade, String feedback) {
+        String exerciseTitle = (String) submission.get("title");
         String studentFullName = (String) submission.get("full_name");
         String studentFirstName = studentFullName.split(" ")[0];
-        String exerciseTitle = (String) submission.get("title");
+
         SimpleMailMessage emailMessage = new SimpleMailMessage();
         emailMessage.setFrom("notes@kilasy.test");
         emailMessage.setTo((String) submission.get("email"));
@@ -174,20 +205,26 @@ public class SubmissionController {
         }
         emailBody += "\nL'équipe Kilasy";
         emailMessage.setText(emailBody);
+
         mailSender.send(emailMessage);
         System.out.println("Email de note envoyé à " + submission.get("email"));
+    }
 
-        // notify the student by SMS (simulated: the provider is not chosen yet)
-        System.out.println("[SMS] " + submission.get("phone") + " : Votre note pour « " + exerciseTitle
-                + " » est disponible : " + String.valueOf(grade).replace('.', ',') + "/20.");
+    /** The SMS provider is not chosen yet: the message is only printed. */
+    private void printGradeSms(Map<String, Object> submission, BigDecimal grade) {
+        System.out.println("[SMS] " + submission.get("phone") + " : Votre note pour « " + submission.get("title")
+                + " » est disponible : " + grade.toPlainString().replace('.', ',') + "/20.");
+    }
 
+    private Map<String, Object> gradeResponse(long submissionId, double points, double maxPoints, BigDecimal grade,
+                                              LocalDate deadline, LocalDateTime submittedAt, String feedback) {
         Map<String, Object> result = new HashMap<>();
-        result.put("id", id);
+        result.put("id", submissionId);
         result.put("rawPoints", points);
         result.put("maxPoints", maxPoints);
         result.put("grade", grade);
-        result.put("late", late);
+        result.put("late", Lateness.isLate(deadline, submittedAt));
         result.put("feedback", feedback);
-        return ResponseEntity.ok(result);
+        return result;
     }
 }
