@@ -174,26 +174,71 @@ Follow the repository's existing frameworks and style conventions.
 Before considering a change complete:
 
 **Code level**
-- [ ] **Naming:** is every identifier understandable without reading its implementation?
-- [ ] **Functions:** does each do one thing at one level of abstraction?
-- [ ] **Side effects:** does each function name announce everything it changes?
-- [ ] **Immutability and types:** is mutation controlled, and are known shapes typed explicitly?
-- [ ] **Errors:** can any failure pass unnoticed or be misdescribed?
-- [ ] **Duplication:** is each business rule implemented in exactly one place?
+- [x] **Naming:** is every identifier understandable without reading its implementation? — Yes: the cryptic
+  names (`n`, `e`, `max`, `raw`) are gone, the domain names say what they hold (`Grade`, `FixedDeadline`,
+  `SubmissionWithExercise`), and the magic numbers that carry a domain meaning are named (`GRADE_SCALE`,
+  `PENALTY_PER_DAY`, `MAX_PENALTY_DAYS`, `DEFAULT_MAX_POINTS`, `DEFAULT_TEACHER_ID`).
+- [x] **Functions:** does each do one thing at one level of abstraction? — Yes: the 65-line grading method was
+  split into focused steps, and each service now has one public operation per actor and private helpers at
+  one level (`computeGrade`, `gradeOf`, `checkCountdown`, `parseDeadline`).
+- [x] **Side effects:** does each function name announce everything it changes? — Mostly yes: `saveGrade`,
+  `recordStart` and `gradePublished` announce their writes and their external calls, and the
+  `System.out.println` are gone (SLF4J now). Two deliberate exceptions: `GradingService.grade` is the
+  business operation "grade a submission" (it saves and notifies, as its javadoc says), and
+  `EmailGradeNotifier.gradePublished` owns the transport of its own channel.
+- [x] **Immutability and types:** is mutation controlled, and are known shapes typed explicitly? — Yes: the
+  domain and the HTTP bodies are records, the fields are `final`, and no `Map<String, Object>` nor unchecked
+  cast remains in the production code.
+- [x] **Errors:** can any failure pass unnoticed or be misdescribed? — Yes for the expected failures: specific
+  exceptions, `Optional` for the absence of a value, precise messages, and a notification failure that no
+  longer fails a grading. **Not verified:** the technical failures (database down) are not covered by a test;
+  they are left to the default handling of Spring.
+- [x] **Duplication:** is each business rule implemented in exactly one place? — Yes: the grade in `Grades`,
+  the lateness rule in `FixedDeadline`, the SQL and the column names in the `persistence` package. The
+  average of the transcript keeps its own two-decimal rule on purpose: an average is not a grade.
 
 **Design level**
-- [ ] **Cohesion:** does each class have one reason to change, from one actor?
-- [ ] **Coupling:** how many other classes must change if this one changes?
-- [ ] **Demeter:** does any method traverse the internals of other objects?
-- [ ] **Open/Closed:** does adding an already-observed variant require editing working code?
-- [ ] **Liskov:** can every subtype replace its parent without surprise?
-- [ ] **Interfaces:** does any client depend on methods it does not use?
-- [ ] **Dependencies:** do business rules depend on technical details?
-- [ ] **Proportion:** does each abstraction serve a real need, not an imagined one?
+- [x] **Cohesion:** does each class have one reason to change, from one actor? — Yes: one actor per service
+  (teachers grade, students submit, the registrar exports, the school lists the students), the HTTP layer only
+  translates, the notification content belongs to the notification package.
+- [x] **Coupling:** how many other classes must change if this one changes? — The web layer depends on the
+  services only, the services on the ports only: changing the schema touches `persistence` only, changing the
+  JSON touches `web` only, changing a rule touches `domain` only.
+- [x] **Demeter:** does any method traverse the internals of other objects? — No: the chains through business
+  objects were removed (the intermediate objects are named); only chains over plain immutable data remain
+  (`BigDecimal.toPlainString()`, streams), which the law allows.
+- [x] **Open/Closed:** does adding an already-observed variant require editing working code? — Yes for the
+  observed axis, the notification channels: `GradingService` receives `List<GradeNotifier>`, and a test proves
+  that a second channel is notified without any change in the service. Not opened for the axes that have not
+  occurred yet (no pluggable storage, no pluggable file format).
+- [x] **Liskov:** can every subtype replace its parent without surprise? — Yes: the only inheritance left is
+  the exceptions (on `RuntimeException`) and the test base class; no throwing or empty override, no `instanceof`
+  check, no stricter precondition.
+- [x] **Interfaces:** does any client depend on methods it does not use? — Yes: `StudentSubmissions` (report),
+  `ExportedGrades` (export), `GradeableSubmissions` (grading), `Submissions` (submission), `Exercises` and
+  `Students`. **Not done on purpose:** the student and exercise repositories were not split further (same
+  aggregate, same reason to change); see `REFACTORING_REPORT.md` §7.
+- [x] **Dependencies:** do business rules depend on technical details? — No: the business layer defines the
+  abstractions in its own vocabulary (`GradeNotifier`, `GradeableSubmissions`, `StudentSubmissions`, …) and no
+  service imports `JdbcTemplate` or `JavaMailSender`.
+- [x] **Proportion:** does each abstraction serve a real need, not an imagined one? — Yes: every interface has an
+  observed need (two implementations, a segregation need or a testing need), and no `XxxImpl` class exists. The
+  check is detailed in `REFACTORING_REPORT.md` §8. **Noted:** `TimeLimit` has no production use yet; it is kept
+  because `PROMPT.md` asks for it as a pure, fully tested demonstration of the extension point.
 
 **Delivery**
-- [ ] **Tests:** is changed behavior covered, including edge cases?
-- [ ] **Scope:** are there unrelated changes or unnecessary complexity?
-- [ ] **Verification:** were checks actually run, and are limitations reported honestly?
+- [x] **Tests:** is changed behavior covered, including edge cases? — Yes: 127 tests (53 integration against a
+  real PostgreSQL, 74 unit without database nor mail server); each of the three deliberate fixes has a test, and
+  the boundaries (27.5/40, penalty cap, invalid scale, duplicate, countdown) are covered. **Not verified:** the
+  branch coverage, the JaCoCo gate checks the lines only.
+- [x] **Scope:** are there unrelated changes or unnecessary complexity? — Yes: one principle per commit, no new
+  dependency, no unrelated reformatting, the public contract frozen. The only additions beyond the strict need
+  are the in-memory test doubles of the storage and of the notification.
+- [x] **Verification:** were checks actually run, and are limitations reported honestly? — Yes: `mvn -B clean
+  verify` was run before every commit and at the end (BUILD SUCCESS, 127 tests, coverage gate met). The
+  limitations are listed in `REFACTORING_REPORT.md` §10 (no authentication, the clock is not injected,
+  `TimeLimit` is not wired into the API, no pagination, no branch-coverage gate).
+
+*Checklists filled in on 2026-12-15, at the end of the Kilasy refactoring (`REFACTORING_REPORT.md`).*
 
 Apply these principles with engineering judgment. They exist to reduce the cost and risk of future change, not to impose rigid rules regardless of context.
