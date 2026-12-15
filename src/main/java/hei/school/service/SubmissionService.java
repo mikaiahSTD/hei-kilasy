@@ -2,7 +2,6 @@ package hei.school.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 
 import hei.school.domain.DuplicateSubmissionException;
@@ -18,8 +17,11 @@ import hei.school.domain.Submission;
 import hei.school.domain.SubmissionNotFoundException;
 import hei.school.domain.SubmissionReceipt;
 import hei.school.domain.SubmissionReview;
+import hei.school.domain.SubmissionWithExercise;
+import hei.school.persistence.JdbcExerciseRepository;
+import hei.school.persistence.JdbcStudentRepository;
+import hei.school.persistence.JdbcSubmissionRepository;
 
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
@@ -34,25 +36,15 @@ public class SubmissionService {
 
     private static final String GITHUB_URL_PREFIX = "https://github.com/";
 
-    private static final String FIND_EXERCISE = """
-            SELECT id, teacher_id, title, description, max_points, deadline, duration_minutes
-            FROM exercise
-            WHERE id = ?
-            """;
+    private final JdbcExerciseRepository exerciseRepository;
+    private final JdbcStudentRepository studentRepository;
+    private final JdbcSubmissionRepository submissionRepository;
 
-    private static final String FIND_SUBMISSION = """
-            SELECT s.id AS submission_id, s.exercise_id, s.student_id, s.content, s.repo_url,
-                   s.submitted_at, s.raw_points, s.feedback,
-                   e.teacher_id, e.title, e.description, e.max_points, e.deadline, e.duration_minutes
-            FROM submission s
-            JOIN exercise e ON e.id = s.exercise_id
-            WHERE s.id = ?
-            """;
-
-    private final JdbcTemplate jdbcTemplate;
-
-    public SubmissionService(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public SubmissionService(JdbcExerciseRepository exerciseRepository, JdbcStudentRepository studentRepository,
+                             JdbcSubmissionRepository submissionRepository) {
+        this.exerciseRepository = exerciseRepository;
+        this.studentRepository = studentRepository;
+        this.submissionRepository = submissionRepository;
     }
 
     /**
@@ -81,9 +73,12 @@ public class SubmissionService {
             throw new InvalidRequestException("Le lien doit pointer vers GitHub");
         }
 
-        Exercise exercise = findExerciseOrFail(exerciseId);
-        findStudentOrFail(studentId);
-        if (hasAlreadySubmitted(exerciseId, studentId)) {
+        Exercise exercise = exerciseRepository.findById(exerciseId)
+                .orElseThrow(() -> new ExerciseNotFoundException(exerciseId));
+        if (!studentRepository.existsById(studentId)) {
+            throw new StudentNotFoundException(studentId);
+        }
+        if (submissionRepository.existsFor(exerciseId, studentId)) {
             throw new DuplicateSubmissionException();
         }
 
@@ -91,7 +86,7 @@ public class SubmissionService {
         checkCountdown(exercise, studentId, submittedAt);
         boolean late = Lateness.isLate(exercise.deadline(), submittedAt);
 
-        long submissionId = recordSubmission(exerciseId, studentId, content, repoUrl, submittedAt);
+        long submissionId = submissionRepository.insert(exerciseId, studentId, content, repoUrl, submittedAt);
         return new SubmissionReceipt(submissionId, submittedAt, late);
     }
 
@@ -103,33 +98,16 @@ public class SubmissionService {
      * @throws SubmissionNotFoundException when the submission does not exist
      */
     public SubmissionReview read(long submissionId) {
-        List<SubmissionReview> submissions = jdbcTemplate.query(FIND_SUBMISSION,
-                (resultSet, rowNumber) -> {
-                    Submission submission = new Submission(
-                            resultSet.getLong("submission_id"),
-                            resultSet.getLong("exercise_id"),
-                            resultSet.getLong("student_id"),
-                            resultSet.getString("content"),
-                            resultSet.getString("repo_url"),
-                            resultSet.getTimestamp("submitted_at").toLocalDateTime(),
-                            resultSet.getBigDecimal("raw_points"),
-                            resultSet.getString("feedback"));
-                    Exercise exercise = new Exercise(
-                            resultSet.getLong("exercise_id"),
-                            resultSet.getLong("teacher_id"),
-                            resultSet.getString("title"),
-                            resultSet.getString("description"),
-                            resultSet.getBigDecimal("max_points"),
-                            resultSet.getDate("deadline") == null ? null : resultSet.getDate("deadline").toLocalDate(),
-                            resultSet.getObject("duration_minutes", Integer.class));
-                    return new SubmissionReview(submission, exercise, gradeOf(submission, exercise),
-                            Lateness.isLate(exercise.deadline(), submission.submittedAt()));
-                },
-                submissionId);
-        if (submissions.isEmpty()) {
-            throw new SubmissionNotFoundException(submissionId);
-        }
-        return submissions.get(0);
+        SubmissionWithExercise work = submissionRepository.findById(submissionId)
+                .orElseThrow(() -> new SubmissionNotFoundException(submissionId));
+        Submission submission = work.submission();
+        Exercise exercise = work.exercise();
+
+        return new SubmissionReview(
+                submission,
+                exercise,
+                gradeOf(submission, exercise),
+                Lateness.isLate(exercise.deadline(), submission.submittedAt()));
     }
 
     /** The grade of a graded submission, {@code null} when the submission is not graded yet. */
@@ -142,69 +120,18 @@ public class SubmissionService {
                 Lateness.penaltyRate(exercise.deadline(), submission.submittedAt()));
     }
 
-    private Exercise findExerciseOrFail(long exerciseId) {
-        List<Exercise> exercises = jdbcTemplate.query(FIND_EXERCISE, (resultSet, rowNumber) -> new Exercise(
-                resultSet.getLong("id"),
-                resultSet.getLong("teacher_id"),
-                resultSet.getString("title"),
-                resultSet.getString("description"),
-                resultSet.getBigDecimal("max_points"),
-                resultSet.getDate("deadline") == null ? null : resultSet.getDate("deadline").toLocalDate(),
-                resultSet.getObject("duration_minutes", Integer.class)),
-                exerciseId);
-        if (exercises.isEmpty()) {
-            throw new ExerciseNotFoundException(exerciseId);
-        }
-        return exercises.get(0);
-    }
-
-    private void findStudentOrFail(long studentId) {
-        Integer students = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM student WHERE id = ?", Integer.class, studentId);
-        if (students == null || students == 0) {
-            throw new StudentNotFoundException(studentId);
-        }
-    }
-
-    private boolean hasAlreadySubmitted(long exerciseId, long studentId) {
-        Integer existingSubmissions = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM submission WHERE exercise_id = ? AND student_id = ?", Integer.class,
-                exerciseId, studentId);
-        return existingSubmissions != null && existingSubmissions > 0;
-    }
-
     private void checkCountdown(Exercise exercise, long studentId, LocalDateTime submittedAt) {
         Integer durationMinutes = exercise.durationMinutes();
         if (durationMinutes == null) {
             return;
         }
-        Optional<LocalDateTime> startedAt = findStart(exercise.id(), studentId);
+        Optional<LocalDateTime> startedAt = exerciseRepository.findStart(exercise.id(), studentId);
         if (startedAt.isEmpty()) {
             throw new ExerciseNotStartedException(exercise.id());
         }
         if (submittedAt.isAfter(startedAt.get().plusMinutes(durationMinutes))) {
             throw new ExerciseTimeExpiredException(durationMinutes, startedAt.get());
         }
-    }
-
-    private Optional<LocalDateTime> findStart(long exerciseId, long studentId) {
-        List<LocalDateTime> starts = jdbcTemplate.query(
-                "SELECT started_at FROM exercise_start WHERE exercise_id = ? AND student_id = ?",
-                (resultSet, rowNumber) -> resultSet.getTimestamp("started_at").toLocalDateTime(),
-                exerciseId, studentId);
-        return starts.stream().findFirst();
-    }
-
-    private long recordSubmission(long exerciseId, long studentId, String content, String repoUrl,
-                                  LocalDateTime submittedAt) {
-        Long submissionId = jdbcTemplate.queryForObject(
-                "INSERT INTO submission (exercise_id, student_id, content, repo_url, submitted_at) "
-                        + "VALUES (?, ?, ?, ?, ?) RETURNING id",
-                Long.class, exerciseId, studentId, content, repoUrl, java.sql.Timestamp.valueOf(submittedAt));
-        if (submissionId == null) {
-            throw new IllegalStateException("L'insertion de la soumission n'a pas rendu d'identifiant");
-        }
-        return submissionId;
     }
 
     private boolean isBlank(String text) {

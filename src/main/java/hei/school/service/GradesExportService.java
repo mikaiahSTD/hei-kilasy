@@ -1,7 +1,6 @@
 package hei.school.service;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -10,8 +9,8 @@ import java.util.Locale;
 import hei.school.domain.ExportedGrade;
 import hei.school.domain.Grades;
 import hei.school.domain.Lateness;
+import hei.school.persistence.JdbcGradesExportRepository;
 
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,20 +24,10 @@ public class GradesExportService {
 
     private static final DateTimeFormatter SUBMITTED_AT_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private static final String FIND_EXPORTED_GRADES = """
-            SELECT st.reference, st.full_name, st.email, st.cohort,
-                   e.title, e.deadline, e.max_points,
-                   s.submitted_at, s.raw_points
-            FROM submission s
-            JOIN student st ON st.id = s.student_id
-            JOIN exercise e ON e.id = s.exercise_id
-            ORDER BY st.full_name, e.deadline
-            """;
+    private final JdbcGradesExportRepository gradesExportRepository;
 
-    private final JdbcTemplate jdbcTemplate;
-
-    public GradesExportService(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public GradesExportService(JdbcGradesExportRepository gradesExportRepository) {
+        this.gradesExportRepository = gradesExportRepository;
     }
 
     /**
@@ -47,22 +36,7 @@ public class GradesExportService {
      * @return the content of the CSV file
      */
     public String exportAsCsv() {
-        List<ExportedGrade> exportedGrades = jdbcTemplate.query(FIND_EXPORTED_GRADES, (resultSet, rowNumber) -> {
-            LocalDate deadline = resultSet.getDate("deadline") == null
-                    ? null : resultSet.getDate("deadline").toLocalDate();
-            LocalDateTime submittedAt = resultSet.getTimestamp("submitted_at").toLocalDateTime();
-            return new ExportedGrade(
-                    resultSet.getString("reference"),
-                    resultSet.getString("full_name"),
-                    resultSet.getString("email"),
-                    resultSet.getString("cohort"),
-                    resultSet.getString("title"),
-                    deadline,
-                    submittedAt,
-                    Lateness.isLate(deadline, submittedAt),
-                    resultSet.getBigDecimal("raw_points"),
-                    resultSet.getBigDecimal("max_points"));
-        });
+        List<ExportedGrade> exportedGrades = gradesExportRepository.findAll();
 
         StringBuilder csv = new StringBuilder(HEADER).append('\n');
         for (ExportedGrade exportedGrade : exportedGrades) {
@@ -79,7 +53,7 @@ public class GradesExportService {
                 + exportedGrade.exerciseTitle() + ';'
                 + (exportedGrade.deadline() == null ? "" : exportedGrade.deadline()) + ';'
                 + formatSubmittedAt(exportedGrade.submittedAt()) + ';'
-                + (exportedGrade.late() ? "oui" : "non") + ';'
+                + (Lateness.isLate(exportedGrade.deadline(), exportedGrade.submittedAt()) ? "oui" : "non") + ';'
                 + noteOf(exportedGrade);
     }
 

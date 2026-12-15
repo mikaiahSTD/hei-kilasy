@@ -14,7 +14,6 @@ import java.time.LocalDateTime;
  * @param exerciseTitle the title of the exercise
  * @param deadline the deadline of the exercise
  * @param submittedAt the moment of the submission
- * @param late whether the submission was sent after the deadline
  * @param rawPoints the points given by the teacher, {@code null} when the submission is not graded yet
  * @param maxPoints the scale of the exercise
  */
@@ -26,7 +25,6 @@ public record ExportedGrade(
         String exerciseTitle,
         LocalDate deadline,
         LocalDateTime submittedAt,
-        boolean late,
         BigDecimal rawPoints,
         BigDecimal maxPoints) {
 }

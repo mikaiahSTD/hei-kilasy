@@ -13,8 +13,9 @@ import hei.school.domain.ExerciseNotTimedException;
 import hei.school.domain.ExerciseStart;
 import hei.school.domain.InvalidRequestException;
 import hei.school.domain.StudentNotFoundException;
+import hei.school.persistence.JdbcExerciseRepository;
+import hei.school.persistence.JdbcStudentRepository;
 
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,22 +30,12 @@ public class ExerciseService {
     private static final double DEFAULT_MAX_POINTS = 20;
     private static final long DEFAULT_TEACHER_ID = 1;
 
-    private static final String FIND_EXERCISES = """
-            SELECT id, teacher_id, title, description, max_points, deadline, duration_minutes
-            FROM exercise
-            ORDER BY deadline
-            """;
+    private final JdbcExerciseRepository exerciseRepository;
+    private final JdbcStudentRepository studentRepository;
 
-    private static final String FIND_EXERCISE = """
-            SELECT id, teacher_id, title, description, max_points, deadline, duration_minutes
-            FROM exercise
-            WHERE id = ?
-            """;
-
-    private final JdbcTemplate jdbcTemplate;
-
-    public ExerciseService(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public ExerciseService(JdbcExerciseRepository exerciseRepository, JdbcStudentRepository studentRepository) {
+        this.exerciseRepository = exerciseRepository;
+        this.studentRepository = studentRepository;
     }
 
     /**
@@ -53,7 +44,7 @@ public class ExerciseService {
      * @return the exercises
      */
     public List<Exercise> list() {
-        return jdbcTemplate.query(FIND_EXERCISES, (resultSet, rowNumber) -> exerciseOf(resultSet));
+        return exerciseRepository.findAll();
     }
 
     /**
@@ -64,7 +55,8 @@ public class ExerciseService {
      * @throws ExerciseNotFoundException when the exercise does not exist
      */
     public Exercise read(long exerciseId) {
-        return findExerciseOrFail(exerciseId);
+        return exerciseRepository.findById(exerciseId)
+                .orElseThrow(() -> new ExerciseNotFoundException(exerciseId));
     }
 
     /**
@@ -99,7 +91,8 @@ public class ExerciseService {
         // TODO: get the logged-in teacher once authentication exists
         long owner = teacherId == null ? DEFAULT_TEACHER_ID : teacherId;
 
-        long exerciseId = insertExercise(owner, title, description, scale, parsedDeadline, durationMinutes);
+        long exerciseId = exerciseRepository.insert(owner, title, description, scale, parsedDeadline,
+                durationMinutes);
         return new Exercise(exerciseId, owner, title, description, scale, parsedDeadline, durationMinutes);
     }
 
@@ -120,21 +113,23 @@ public class ExerciseService {
         if (studentId == null) {
             throw new InvalidRequestException("studentId est obligatoire");
         }
-        Exercise exercise = findExerciseOrFail(exerciseId);
+        Exercise exercise = read(exerciseId);
         Integer durationMinutes = exercise.durationMinutes();
         if (durationMinutes == null) {
             throw new ExerciseNotTimedException(exerciseId);
         }
-        findStudentOrFail(studentId);
+        if (!studentRepository.existsById(studentId)) {
+            throw new StudentNotFoundException(studentId);
+        }
 
-        Optional<LocalDateTime> firstStart = findStart(exerciseId, studentId);
+        Optional<LocalDateTime> firstStart = exerciseRepository.findStart(exerciseId, studentId);
         if (firstStart.isPresent()) {
             return new ExerciseStart(exerciseId, studentId, firstStart.get(), durationMinutes,
                     firstStart.get().plusMinutes(durationMinutes), false);
         }
 
         LocalDateTime startedAt = LocalDateTime.now();
-        recordStart(exerciseId, studentId, startedAt);
+        exerciseRepository.recordStart(exerciseId, studentId, startedAt);
         return new ExerciseStart(exerciseId, studentId, startedAt, durationMinutes,
                 startedAt.plusMinutes(durationMinutes), true);
     }
@@ -153,59 +148,5 @@ public class ExerciseService {
             throw new InvalidRequestException("L'échéance doit être dans le futur");
         }
         return parsedDeadline;
-    }
-
-    private Exercise findExerciseOrFail(long exerciseId) {
-        List<Exercise> exercises = jdbcTemplate.query(FIND_EXERCISE, (resultSet, rowNumber) -> exerciseOf(resultSet),
-                exerciseId);
-        if (exercises.isEmpty()) {
-            throw new ExerciseNotFoundException(exerciseId);
-        }
-        return exercises.get(0);
-    }
-
-    private Exercise exerciseOf(java.sql.ResultSet resultSet) throws java.sql.SQLException {
-        return new Exercise(
-                resultSet.getLong("id"),
-                resultSet.getLong("teacher_id"),
-                resultSet.getString("title"),
-                resultSet.getString("description"),
-                resultSet.getBigDecimal("max_points"),
-                resultSet.getDate("deadline") == null ? null : resultSet.getDate("deadline").toLocalDate(),
-                resultSet.getObject("duration_minutes", Integer.class));
-    }
-
-    private void findStudentOrFail(long studentId) {
-        Integer students = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM student WHERE id = ?", Integer.class, studentId);
-        if (students == null || students == 0) {
-            throw new StudentNotFoundException(studentId);
-        }
-    }
-
-    private Optional<LocalDateTime> findStart(long exerciseId, long studentId) {
-        List<LocalDateTime> starts = jdbcTemplate.query(
-                "SELECT started_at FROM exercise_start WHERE exercise_id = ? AND student_id = ?",
-                (resultSet, rowNumber) -> resultSet.getTimestamp("started_at").toLocalDateTime(),
-                exerciseId, studentId);
-        return starts.stream().findFirst();
-    }
-
-    private long insertExercise(long teacherId, String title, String description, BigDecimal maxPoints,
-                                LocalDate deadline, Integer durationMinutes) {
-        Long exerciseId = jdbcTemplate.queryForObject(
-                "INSERT INTO exercise (teacher_id, title, description, max_points, deadline, duration_minutes) "
-                        + "VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
-                Long.class, teacherId, title, description, maxPoints,
-                deadline == null ? null : java.sql.Date.valueOf(deadline), durationMinutes);
-        if (exerciseId == null) {
-            throw new IllegalStateException("L'insertion de l'exercice n'a pas rendu d'identifiant");
-        }
-        return exerciseId;
-    }
-
-    private void recordStart(long exerciseId, long studentId, LocalDateTime startedAt) {
-        jdbcTemplate.update("INSERT INTO exercise_start (exercise_id, student_id, started_at) VALUES (?, ?, ?)",
-                exerciseId, studentId, java.sql.Timestamp.valueOf(startedAt));
     }
 }
