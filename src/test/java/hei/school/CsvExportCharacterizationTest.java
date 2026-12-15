@@ -78,6 +78,15 @@ class CsvExportCharacterizationTest extends PostgresIntegrationTest {
         assertThat(rowOf("STD24002", "Tri à bulles")[7]).isEqualTo("oui");
     }
 
+    @Test
+    @DisplayName("the export writes the deadline and the submission date as the registrar's file does")
+    void exportsTheDates() throws Exception {
+        String[] row = rowOf("STD24001", "Tri à bulles");
+
+        assertThat(row[5]).isEqualTo("2026-11-10");
+        assertThat(row[6]).isEqualTo("2026-11-09 18:00:00.0");
+    }
+
     private List<String> csvLines() throws Exception {
         String csv = mockMvc.perform(get("/exports/grades.csv"))
                 .andExpect(status().isOk())

@@ -1,4 +1,4 @@
-package hei.school;
+package hei.school.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

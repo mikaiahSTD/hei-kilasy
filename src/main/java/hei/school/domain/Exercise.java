@@ -1,5 +1,6 @@
-package hei.school;
+package hei.school.domain;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
@@ -14,11 +15,11 @@ import java.time.LocalDate;
  * @param durationMinutes the duration of a timed exercise, {@code null} when the exercise is not timed
  */
 public record Exercise(
-        Long id,
-        Long teacherId,
+        long id,
+        long teacherId,
         String title,
         String description,
-        double maxPoints,
+        BigDecimal maxPoints,
         LocalDate deadline,
         Integer durationMinutes) {
 }

@@ -1,4 +1,4 @@
-package hei.school;
+package hei.school.domain;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
