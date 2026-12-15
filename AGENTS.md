@@ -8,13 +8,13 @@ Primary goal: keep the codebase **readable, safe to change, and easy to test**. 
 
 <!-- Replace the placeholders. Agents rely on these to verify their own work. -->
 
-- **Stack:** `<language / framework / versions>`
-- **Install:** `<command>`
-- **Build:** `<command>`
-- **Run all tests:** `<command>`
-- **Run a single test:** `<command>`
-- **Lint / format / type-check:** `<command>`
-- **Business rules live in:** `<path or package>`
+- **Stack:** Java 21 / Spring Boot 4.1.1 (Web MVC, JDBC, Mail) / Maven 3.10 / PostgreSQL 17
+- **Install:** `mvn -B dependency:go-offline`
+- **Build:** `mvn -B clean package`
+- **Run all tests:** `mvn -B test`
+- **Run a single test:** `mvn -B test -Dtest=ClassName`
+- **Lint / format / type-check:** none configured — the project has no linter or formatter, so `mvn -B compile` is the closest available type check
+- **Business rules live in:** `src/main/java/hei/school` (pure rules: grade scale, rounding, lateness and penalty; HTTP layer: controllers; persistence: `JdbcTemplate` access)
 
 If a command above is missing or fails, say so. Do not guess commands or claim they passed.
 
