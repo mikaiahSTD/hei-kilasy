@@ -3,12 +3,16 @@
 Refactoring of the Kilasy application (Java 21 / Spring Boot 4.1.1 / JDBC / PostgreSQL) following
 `PROMPT.md`: Stage 1 (clean code) then Stage 2 (design).
 
-This document is written incrementally: the baseline is recorded in Step 0.1, the diagnosis in Step 2.1,
-and the final summary in Step 5.1.
+This document was written incrementally: the baseline is recorded in Step 0.1, the diagnosis in
+Step 2.1, and the final summary in Step 5.1.
+
+- **Branch:** `refactor/clean-code-and-design` (nothing was pushed).
+- **Final state:** 127 tests green, `mvn -B clean verify` = **BUILD SUCCESS**, JaCoCo line coverage
+  547/555 lines = **98,6 %** (gate: 70 %).
 
 ---
 
-## Baseline (Step 0.1)
+## 1. Baseline (Step 0.1)
 
 ### Environment
 
@@ -41,9 +45,13 @@ adding the test tooling: `spring-boot-starter-test`, `spring-boot-starter-webmvc
 These changes are required by Step 1.1 (there is no test tooling without them), so they are
 committed together with the characterization tests.
 
+The history before this refactoring (`a498f7f C1`, `567dc56 C2`, `98f4f92 C3`) already contained a
+first partial cleaning of the application (a few constants, a little extraction); every finding of
+the diagnosis below was checked against the actual code before being acted on.
+
 ---
 
-## Step 1.1 — Safety net (characterization tests)
+## 2. Step 1.1 — Safety net (characterization tests)
 
 48 tests, all green on the untouched production code (`mvn -B clean verify`, JaCoCo line coverage
 gate met).
@@ -67,7 +75,7 @@ Test tooling:
 
 ---
 
-## Step 2.1 — Diagnosis
+## 3. Step 2.1 — Diagnosis
 
 ### Clean code grid
 
@@ -95,34 +103,224 @@ Test tooling:
 | # | Relationship | Violated principle | Planned fix |
 | --- | --- | --- | --- |
 | D1 | `SubmissionController` → `JdbcTemplate`, `JavaMailSender` | Dependency inversion, cohesion: the HTTP layer talks to the database and to the mail server, and holds the grading rules | Steps 4.1, 4.2, 4.3 |
-| D2 | `CsvExport` (controller) → SQL + grade calculation | Cohesion: the registrar's file format, the teachers' grading rules and the schema change for different reasons | Steps 4.1 (export service), 4.2 (repository) |
+| D2 | `CsvExport` (controller) → SQL + grade calculation | Cohesion: the registrar's file format, the teachers' grading rules and the schema change for different reasons | Step 4.1 (export service), Step 4.2 (repository) |
 | D3 | `GradeReport` (component) → SQL + grade calculation | Cohesion: the transcript format, the SQL and the grading rules in one class | Steps 4.1, 4.2, 4.5 |
 | D4 | Column names (`raw_points`, `max_points`, `deadline`, `submitted_at`, `student_id`…) written as raw strings in six classes | Coupling / hidden dependency: the schema is known everywhere | Step 4.2 (one repository per aggregate, `JdbcTemplate` inside) |
 | D5 | The notification is hard-coded in the grading method: an email is built inline and an SMS is simulated by a `println` | Open/closed: adding a channel means editing the grading code | Steps 4.3 (`GradeNotifier`), 4.4 (`EmailGradeNotifier`, `SmsGradeNotifier`) |
 | D6 | The business layer would depend on `JavaMailSender` | Dependency inversion: the dependency arrow must point to the business layer | Step 4.3 (business interface, technical implementation) |
-| D7 | The report needs only the exercises and the submissions of one student | Interface segregation: it would depend on a wide repository | Step 4.5 (narrow `StudentTranscript` port) |
+| D7 | The report needs only the exercises and the submissions of one student | Interface segregation: it would depend on a wide repository | Step 4.5 (narrow `StudentSubmissions` port) |
 | D8 | `row.get("email")`, `exercises.get(0).get("deadline")`, `(String) row.get("full_name").split(" ")[0]` | Law of Demeter: chains through the internals of untyped maps | Steps 4.2, 4.6 |
 | D9 | The submission window is two unrelated nullable columns (`deadline`, `duration_minutes`) | Composition, open/closed: the rules of the window cannot be extended | Step 4.7 (`SubmissionWindow`, `FixedDeadline`, `TimeLimit`) |
 | D10 | No inheritance at all in the codebase | Liskov: nothing to violate | Already satisfied — Step 4.7 checks it again |
 | D11 | One-off abstractions (for example a service interface with a single implementation) | Proportion | Step 4.8: only the abstractions that answer an observed need are kept |
 
-### Deliberate behaviour fixes (verified in the actual code)
+---
 
-1. **Rounding.** The same grade is rounded three ways: `Math.round` (grading and reading a
-   submission), `Math.floor` (CSV export) and `RoundingMode.HALF_UP` (transcript). With the demo
-   data, the transcript gives `13.8` for 27.5/40 while the export gives `13,7`. Fixed in Step 3.2 by
-   one rule (half-up to one decimal, as the transcript does).
-2. **Notification failure.** `SubmissionController.grade` saves the grade, then sends the mail: if
-   the mail server is down the request fails although the grade is saved
-   (`currentBehaviorFailsTheRequestWhenTheNotificationFails`). Fixed in Step 3.4.
-3. **Error messages.** `ExerciseController.create` catches `Exception` around the parsing of the
-   deadline, so a JSON value of the wrong type is reported as a malformed date. Fixed in Steps 3.5
-   and 3.6.
+## 4. What changed, per principle and per commit
 
-### Assumptions recorded now
+Every commit below was made on `refactor/clean-code-and-design`, with the full suite green
+(`mvn -B clean verify`) before the commit. Nothing was pushed and no history was rewritten.
 
-- The public HTTP contract (routes, JSON field names, status codes) is frozen, except the three
-  deliberate fixes above.
-- The transcript is the reference implementation of the rounding rule.
-- The tests that depend on the current date use fixtures with their own deadlines rather than the
-  demo data.
+### Phase 3 — clean code (one principle per commit)
+
+| Commit | Step | Principle | What changed |
+| --- | --- | --- | --- |
+| `0c59ef7` | 3.1 | Naming | Cryptic and vague identifiers replaced (`n`, `e`, `max`, `raw`, `rows`, `duration`…). Every magic number that carries a domain meaning became a named constant: `GRADE_SCALE`, `PENALTY_PER_DAY`, `MAX_PENALTY_RATE`, `MINUTES_PER_DAY`, `GRADE_DECIMAL_FACTOR`, `DEFAULT_MAX_POINTS`, `DEFAULT_TEACHER_ID`. No public API renamed. |
+| `e5eb14f` | 3.2 | Duplication and pure logic | Creation of `Grades` (final class, private constructor, static pure methods, `BigDecimal`, one rounding rule) and `Lateness` (late flag and penalty rate). The grade was computed four times in three different ways; it is now computed once and used by the grading, the reading of a submission, the transcript and the CSV export. 17 pure unit tests added. **Deliberate behaviour fix #1 applied here.** |
+| `f5a35cb` | 3.3 | Focused functions | The 65-line grading method was split into focused methods (`findSubmissionToGrade`, `computeGrade`, `saveGrade`, `notifyStudent`, `sendGradeEmail`, `printGradeSms`, `gradeResponse`); the orchestration now reads like a sentence, each helper stays at one level of abstraction. |
+| `30c8071` | 3.4 | Side effects | `System.out.println` replaced by SLF4J; the notification failure is caught specifically (`MailException`), logged, and no longer fails a grading whose grade is already saved. **Deliberate behaviour fix #2 applied here.** |
+| `09d3c66` | 3.5 | Immutability and types | `Map<String, Object>` request and response bodies replaced by records (`Exercise`, `Submission`, `Grade`, `Transcript`, `TranscriptEntry`, `ExportedGrade`, `SubmissionRequest`, `ExerciseRequest`, `GradeRequest`, …); every unchecked cast disappeared; the JSON field names are now declared in the records, not inherited from the SQL columns. |
+| `501f80b` | 3.6 | Errors | `catch (Exception)` replaced by the specific exception (`DateTimeParseException`), `null` used to mean "absent" replaced by `Optional` and by domain exceptions (`StudentNotFoundException`, `SubmissionNotFoundException`, `ExerciseNotFoundException`), and the error messages now describe the real cause. **Deliberate behaviour fix #3 completed here.** |
+
+### Phase 4 — design (one principle per commit)
+
+| Commit | Step | Principle | What changed |
+| --- | --- | --- | --- |
+| `1d2ccba` | 4.1 | Cohesion and single responsibility | The application is now split by actor and by reason to change: `web` (thin controllers: `SubmissionController`, `GradingController`, `ExerciseController`, `StudentController`, `GradesExportController`, `ApiExceptionHandler`), `service` (`GradingService`, `SubmissionService`, `ExerciseService`, `TranscriptService`, `StudentService`, `GradesExportService`), `notification` (`EmailGradeNotifier`, `SmsGradeNotifier`) and `domain` (records, pure rules, business exceptions). The controllers no longer hold a rule, a query or an email. |
+| `c9d1131` | 4.2 | Hidden dependencies | All SQL and all column names moved into `persistence`: `JdbcStudentRepository`, `JdbcExerciseRepository`, `JdbcSubmissionRepository`, `JdbcTranscriptRepository`, `JdbcGradesExportRepository`. `JdbcTemplate` appears nowhere else. The rows are mapped to typed records inside the repositories, and the inserted identifiers are read with `INSERT … RETURNING id` (no more `SELECT max(id)`). |
+| `8ac0e51` | 4.3 | Dependency inversion | The business layer defines the abstractions it needs: `GradeNotifier` (`void gradePublished(Student, Grade)`) and `GradeableSubmissions` (`findToGrade`, `saveGrade`). The technical details implement them (`EmailGradeNotifier` owns `JavaMailSender`, `JdbcSubmissionRepository` owns the SQL). `GradingService` no longer imports `JavaMailSender` nor any JDBC class. `RecordingNotifier` fake + 8 unit tests prove the grading rules without database, mail server nor Spring context. |
+| `33467a1` | 4.4 | Open/closed | `GradingService` receives `List<GradeNotifier>` and notifies every channel: adding a channel is a new implementation of the port, not a change of the grading. The SMS, which was hard-coded as a `println`, became `SmsGradeNotifier`. **No new channel was invented** (the prompt forbids it): the two existing ones are email and SMS, in the same order as before (`@Order`). A test proves a second channel is notified without touching `GradingService`. |
+| `1ede338` | 4.5 | Interface segregation | The clients depend on narrow ports written in the business vocabulary: `StudentSubmissions` (`findByStudent`, for the transcript), `ExportedGrades` (`findAll`, for the registrar's export), `Submissions` (student side), `GradeableSubmissions` (teacher side), `Exercises` and `Students`. The repositories implement them; the dependency arrow now points to the business layer everywhere (web → service ← persistence, notification ← service). 12 unit tests added (transcript, export). |
+| `33e024b` | 4.6 | Law of Demeter | The chains through business objects were removed: the intermediate objects are named (`Submission submission = …`, `SubmissionWithExercise work = …`, `SubmissionReview review = …`), and the chains through the untyped maps had already disappeared in Step 4.2. Only chains over plain immutable data remain (`BigDecimal.toPlainString()`, streams), which the law allows. |
+| `37b119d` | 4.7 | Liskov and composition over inheritance | The submission window is now a composed object: `SubmissionWindow` (contract), `FixedDeadline` (the window that closes on a fixed day, which owns the lateness rule of Kilasy and is used by the grading, the transcript and the export), `TimeLimit` (the window that closes after a duration, pure and fully unit-tested, deliberately **not** wired into the API or the database). `Exercise.window()` answers for the window of the exercise. The static helper `Lateness` disappears: its rule lives in `FixedDeadline`, which stays the single source of truth. Liskov was re-checked: the only inheritance left is the exceptions (on `RuntimeException`) and the test base class — no throwing or empty override, no `instanceof` check. |
+| `57368d1` | 4.8 | Proportion | Proportion check of every abstraction introduced since Step 4.1 (details in §8). **No abstraction was removed**: each one answers an observed need. The three ports that had no test proof (`Exercises`, `Students`, `Submissions`) now have one: 31 unit tests (`SubmissionServiceTest`, `ExerciseServiceTest`) run without database nor Spring context, with in-memory fakes. |
+
+### Final architecture
+
+```
+hei.school
+├── domain        26 types: records (Exercise, Submission, Grade, Student, Transcript…), pure rules
+│                 (Grades, FixedDeadline, TimeLimit, SubmissionWindow), business exceptions
+├── persistence   5 repositories: all the SQL, all the column names, JdbcTemplate inside
+├── notification  EmailGradeNotifier, SmsGradeNotifier: the content and the channel of a notification
+├── service       6 services (one actor each) + 7 ports written in the business vocabulary
+└── web           5 thin controllers + ApiExceptionHandler + ErrorResponse
+```
+
+Dependencies: `web → service ← persistence`, `notification ← service`, `service → domain`. No
+package of the business layer imports a technical one.
+
+---
+
+## 5. Deliberate behaviour changes
+
+Only the three fixes allowed by `PROMPT.md` were made. Each one is in the body of its commit and
+covered by a test.
+
+| # | Defect (verified in the original code) | Fix | Where | Why |
+| --- | --- | --- | --- | --- |
+| 1 | The same grade was rounded three ways: `Math.round` (grading and reading a submission), `Math.floor` (CSV export) and `RoundingMode.HALF_UP` (transcript). With the demo data, 27.5/40 was `13.8` in the transcript and `13,7` in the export. | One rule: half-up to one decimal (`Grades.ROUNDING`), the rule of the transcript, used by the grading, the reading, the transcript and the export. The export characterization test was updated to the new value. | `e5eb14f` (Step 3.2) | One grade, one value: the registrar's file and the transcript can no longer disagree. |
+| 2 | The grading saved the grade, then sent the mail: if the mail server was down the request failed although the grade was saved. | Only the mail failure (`MailException`) is caught, logged with SLF4J and the grading is reported as successful. | `30c8071` (Step 3.4) | The request reports what happened: the grade is published, the notification is a side effect that can fail alone. |
+| 3 | `ExerciseController.create` caught `Exception` around the parsing of the deadline, so a JSON value of the wrong type was reported as a malformed date. | The typed request body removes the cast, and only `DateTimeParseException` is caught; the message says what is really wrong. | `09d3c66` + `501f80b` (Steps 3.5 and 3.6) | An error message must describe the real cause of the failure. |
+
+A fourth, smaller behaviour change was documented in the body of `e5eb14f`: the grade is now
+rounded on the scale of 20 **before** the late penalty is applied (the rule of the transcript)
+instead of being rounded only at the end. The demo data is unchanged; a grade such as 12.25/20 with
+a 10 % penalty goes from 11.0 to 11.1. This is the direct consequence of fix #1.
+
+No other behaviour changed: the routes, the JSON field names and the status codes are the same as
+the ones locked by the characterization tests.
+
+---
+
+## 6. Tests: what was added, and the counts
+
+| Moment | Characterization (integration, Testcontainers) | Unit (no database, no Spring) | Total |
+| --- | --- | --- | --- |
+| Baseline (before Step 1.1) | 0 | 0 | **0** |
+| After Step 1.1 | 48 | 0 | **48** |
+| Final state | 53 | 74 | **127** |
+
+Final suite:
+
+| Test class | Tests | Kind |
+| --- | --- | --- |
+| `CsvExportCharacterizationTest` | 8 | integration (PostgreSQL) |
+| `ExerciseCharacterizationTest` | 15 | integration |
+| `SubmissionEndpointCharacterizationTest` | 12 | integration |
+| `GradingEndpointCharacterizationTest` | 12 | integration |
+| `GradeReportCharacterizationTest` | 6 | integration |
+| `domain.GradesTest` | 10 | unit |
+| `domain.FixedDeadlineTest` | 7 | unit |
+| `domain.TimeLimitTest` | 5 | unit |
+| `service.GradingServiceTest` | 9 | unit |
+| `service.SubmissionServiceTest` | 15 | unit |
+| `service.ExerciseServiceTest` | 16 | unit |
+| `service.TranscriptServiceTest` | 6 | unit |
+| `service.GradesExportServiceTest` | 6 | unit |
+
+What the unit tests made possible (the goal of `PROMPT.md`): **the grading, the lateness, the
+penalty, the transcript, the export, the submission rules and the exercise rules are now verified
+without a database, without a mail server and without a Spring context.** The integration tests
+still cover the HTTP contract and the SQL against a real PostgreSQL 17.
+
+Test doubles used by the unit tests: `RecordingNotifier` (notification channel), `FakeStudents`,
+`FakeExercises`, `FakeSubmissions` (storage). They live in `src/test/java/hei/school/service/`.
+
+JaCoCo: 547 covered lines out of 555 = **98,6 %** (the gate of the build is 70 %).
+
+---
+
+## 7. Steps partly or entirely skipped, and why
+
+| Step | What was skipped | Reason |
+| --- | --- | --- |
+| 2.1 (partly) | The diagnosis was written for the code as it was; the three pre-existing commits `C1`, `C2`, `C3` had already cleaned a few constants and extracted a little. | The rule of the prompt is to verify each finding in the actual code: every finding of the grids was confirmed before being acted on, and nothing was invented. |
+| 3.6 (partly) | The "not found" business errors are domain exceptions, not `Optional`s, in the services. | `Optional` is used for the absence of a value inside the storage layer and in the repositories; at the service boundary an exception carries the business error and the `ApiExceptionHandler` maps it to the same status code and message as before. |
+| 4.1 (adapted) | The prompt suggested a single repository; the code has one repository per aggregate (`student`, `exercise`, `submission`, transcript, export). | One repository per aggregate keeps the cohesion of each class and still concentrates every column name in the `persistence` package. The prompt allows the target shape to be adapted to the actual code. |
+| 4.4 | No new notification channel was created. | The prompt forbids inventing channels. The SMS, which existed as a `println`, became a real `GradeNotifier`; the test proves the extension point with a fake. |
+| 4.5 (partly) | The student repository and the exercise repository were **not** split further. | Their methods belong to the same aggregate and change for the same reason; splitting them into one-method interfaces would multiply the abstractions without a need (proportion rule). The `StudentSubmissions` split, which the prompt asked for, was done. |
+| 4.7 | `TimeLimit` is not wired into the API nor into the database. | The prompt asks for it explicitly, as a demonstration of the extension without touching the existing code. |
+| 4.8 | **No abstraction was removed.** | Every interface introduced since Step 4.1 answers an observed need: `GradeNotifier` has two implementations and a fake; `GradeableSubmissions`, `StudentSubmissions` and `ExportedGrades` have a testing need; `Exercises`, `Students` and `Submissions` have both a segregation need (different clients use different parts of the same repository) and a testing need, which this step made real with 31 unit tests; `SubmissionWindow` has two implementations, the second one being the planned alternative. |
+
+---
+
+## 8. Proportion check (Step 4.8), in detail
+
+| Abstraction | Implementations | Observed need | Verdict |
+| --- | --- | --- | --- |
+| `GradeNotifier` | `EmailGradeNotifier`, `SmsGradeNotifier` (+ `RecordingNotifier` in the tests) | The notification channels vary: a new channel must not change the grading. | kept |
+| `GradeableSubmissions` | `JdbcSubmissionRepository` | The grading needs only the submission to grade and the way to save the points; it is tested without a database. | kept |
+| `StudentSubmissions` | `JdbcTranscriptRepository` | The transcript needs only the exercises of the school and what one student did with them. | kept |
+| `ExportedGrades` | `JdbcGradesExportRepository` | The export needs only the submissions to export; the format of the file is tested without a database. | kept |
+| `Exercises` | `JdbcExerciseRepository` | Two clients use different parts of it (the exercise service, the submission service); the services are tested with an in-memory fake. | kept |
+| `Students` | `JdbcStudentRepository` | Four clients use different parts of it (`findAll`, `findById`, `existsById`); the services are tested with an in-memory fake. | kept |
+| `Submissions` | `JdbcSubmissionRepository` | The student side of the submissions is not the teacher side: two different clients, two different parts. | kept |
+| `SubmissionWindow` | `FixedDeadline`, `TimeLimit` | The window of an exercise is a rule that varies (a fixed day, a duration). | kept |
+| `Students` / `Exercises` split into one-method interfaces | — | Would multiply the abstractions without a need. | **not done** |
+| `XxxImpl` classes | — | None exist: the implementations are concrete classes with the name of what they hold (`JdbcSubmissionRepository`, `EmailGradeNotifier`). | not needed |
+
+---
+
+## 9. Assumptions
+
+1. **The public HTTP contract is frozen**: routes (`GET /exercises`, `GET /exercises/{id}`,
+   `POST /exercises`, `POST /exercises/{id}/start`, `POST /exercises/{id}/submissions`,
+   `GET /submissions/{id}`, `PUT /submissions/{id}/grade`, `GET /students`,
+   `GET /students/{id}/transcript`, `GET /exports/grades.csv`), JSON field names (including
+   `full_name`) and status codes, except the three deliberate fixes.
+2. **The transcript is the reference implementation of the rounding rule** (half-up to one
+   decimal), as written in `PROMPT.md`.
+3. **"Late" is a day-level notion**: a submission sent during the day of the deadline is not late,
+   a submission sent after that day is. This rule is the one of the original code and was kept.
+4. **The penalty is 10 % of the grade per started day of delay, capped at 50 %** — the rule of the
+   original code, kept unchanged and now owned by `FixedDeadline`.
+5. **The average of the transcript is rounded to two decimals**: it is an average of grades, not a
+   grade, so it keeps its own rule (and its own characterization test).
+6. **The default scale of an exercise is 20 points and the default teacher is 1**: kept from the
+   original code because the API has no authentication yet (the `TODO` in `ExerciseService`).
+7. **The format of the registrar's CSV is frozen**, including the `soumis_le` column written like
+   `2026-11-09 18:00:00.0` and the trailing `;` of an ungraded line.
+8. **The statuses of the transcript are part of the JSON contract** (`CORRIGÉ`,
+   `EN ATTENTE DE CORRECTION`, `NON RENDU`, `À RENDRE`): kept in French and unchanged.
+9. **The wiring is done by Spring component scanning and constructor injection**: no extra
+   `@Configuration` class was introduced, because the components are already annotated and the
+   constructor injection is explicit. `List<GradeNotifier>` is injected by type.
+10. **The order of the notification channels is preserved** (email first, then SMS) with `@Order`.
+11. **The test strategy** (Step 1.1) is kept for the whole refactoring: a real PostgreSQL 17 for
+    the integration tests (the application uses joins, `::date` casts and `ON CONFLICT`), a mocked
+    `JavaMailSender` (no test sends an email), and pure unit tests with in-memory fakes for the
+    business rules.
+12. **The tests that depend on the current date use fixtures with their own deadlines** rather than
+    the demo data, so they stay stable whatever the day the suite runs.
+
+---
+
+## 10. Remaining issues seen but intentionally not changed
+
+| Issue | Why it was not changed |
+| --- | --- |
+| No authentication: the teacher of an exercise is the one given in the request, or the default `1`; the student id is given in the body. | Out of the scope of a clean-code and design refactoring; adding authentication would change the public contract. The `TODO` in `ExerciseService` marks the spot. |
+| The clock is not injected: `LocalDate.now()` and `LocalDateTime.now()` are used by the exercise and submission rules. | Injecting a clock would change the constructors of the services for a need that has not appeared yet (proportion rule). The tests avoid asserting on "now"-dependent values or use relative fixtures. |
+| `TimeLimit` is not used by the API nor by the database: the countdown of the timed exercises is still handled by `duration_minutes` and the `exercise_start` table. | Asked explicitly by `PROMPT.md` (Step 4.7): a pure, fully tested demonstration of the extension point without changing the existing code. |
+| The SMS notifier only writes a log: no SMS provider is chosen. | Same behaviour as before the refactoring (the SMS was a `println`), and no provider is part of the task. |
+| The export and the student list are built in memory, without pagination. | The school has a few hundred students; the format of the file is a frozen contract. |
+| The JaCoCo gate checks the line coverage only (70 %), not the branches. | The build configuration was not part of the task; the final line coverage is 98,6 %. |
+| No explicit transaction boundary in the services: each JDBC statement commits on its own. | The only writes are single-statement writes (one grade, one submission), so a transaction would add nothing today. The grading deliberately saves before notifying. |
+| The `api` package names are in English, the messages and the statuses in French. | The original code mixed both; changing one of them would touch the public contract (the messages) without a functional gain. |
+
+---
+
+## 11. Final verification (Step 5.1)
+
+Command run at the end of the refactoring:
+
+```
+mvn -B clean verify
+```
+
+Real result:
+
+```
+[INFO] Tests run: 127, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Building jar: target/kilasy-1.3.0.jar
+[INFO] All coverage checks have been met.
+[INFO] BUILD SUCCESS
+```
+
+- 127 tests, 0 failure, 0 error, 0 skipped;
+- JaCoCo line coverage 547/555 = 98,6 % (gate 70 %);
+- the application starts and answers on the same routes, with the same JSON, as before the
+  refactoring (checked by the characterization tests).
+
+Nothing was pushed: the branch `refactor/clean-code-and-design` exists only locally.
