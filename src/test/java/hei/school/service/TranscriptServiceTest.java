@@ -135,31 +135,6 @@ class TranscriptServiceTest {
                 LocalDateTime.of(2026, 11, 13, 20, 15), null, null);
     }
 
-    /** The students, kept in memory instead of in the database. */
-    private static final class FakeStudents implements Students {
-
-        private Student student;
-
-        void give(Student student) {
-            this.student = student;
-        }
-
-        @Override
-        public List<Student> findAll() {
-            return student == null ? List.of() : List.of(student);
-        }
-
-        @Override
-        public Optional<Student> findById(long studentId) {
-            return Optional.ofNullable(student);
-        }
-
-        @Override
-        public boolean existsById(long studentId) {
-            return student != null;
-        }
-    }
-
     /** The exercises of a student, kept in memory instead of in the database. */
     private static final class FakeStudentSubmissions implements StudentSubmissions {
 
