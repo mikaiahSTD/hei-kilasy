@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 import hei.school.domain.Exercise;
+import hei.school.service.Exercises;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Repository;
  * {@code exercise_start} tables.
  */
 @Repository
-public class JdbcExerciseRepository {
+public class JdbcExerciseRepository implements Exercises {
 
     private static final String FIND_ALL = """
             SELECT id, teacher_id, title, description, max_points, deadline, duration_minutes
@@ -49,6 +50,7 @@ public class JdbcExerciseRepository {
      *
      * @return the exercises
      */
+    @Override
     public List<Exercise> findAll() {
         return jdbcTemplate.query(FIND_ALL, (resultSet, rowNumber) -> exerciseOf(resultSet));
     }
@@ -59,6 +61,7 @@ public class JdbcExerciseRepository {
      * @param exerciseId the exercise to read
      * @return the exercise, empty when it does not exist
      */
+    @Override
     public Optional<Exercise> findById(long exerciseId) {
         List<Exercise> exercises = jdbcTemplate.query(FIND_BY_ID, (resultSet, rowNumber) -> exerciseOf(resultSet),
                 exerciseId);
@@ -76,6 +79,7 @@ public class JdbcExerciseRepository {
      * @param durationMinutes the duration of a timed exercise, in minutes
      * @return the identifier of the published exercise
      */
+    @Override
     public long insert(long teacherId, String title, String description, BigDecimal maxPoints, LocalDate deadline,
                        Integer durationMinutes) {
         Long exerciseId = jdbcTemplate.queryForObject(
@@ -96,6 +100,7 @@ public class JdbcExerciseRepository {
      * @param studentId the student
      * @return the moment of the start, empty when the student did not start the exercise
      */
+    @Override
     public Optional<LocalDateTime> findStart(long exerciseId, long studentId) {
         List<LocalDateTime> starts = jdbcTemplate.query(FIND_START,
                 (resultSet, rowNumber) -> resultSet.getTimestamp("started_at").toLocalDateTime(),
@@ -110,6 +115,7 @@ public class JdbcExerciseRepository {
      * @param studentId the student
      * @param startedAt the moment of the start
      */
+    @Override
     public void recordStart(long exerciseId, long studentId, LocalDateTime startedAt) {
         jdbcTemplate.update("INSERT INTO exercise_start (exercise_id, student_id, started_at) VALUES (?, ?, ?)",
                 exerciseId, studentId, java.sql.Timestamp.valueOf(startedAt));

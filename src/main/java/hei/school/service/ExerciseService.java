@@ -13,8 +13,6 @@ import hei.school.domain.ExerciseNotTimedException;
 import hei.school.domain.ExerciseStart;
 import hei.school.domain.InvalidRequestException;
 import hei.school.domain.StudentNotFoundException;
-import hei.school.persistence.JdbcExerciseRepository;
-import hei.school.persistence.JdbcStudentRepository;
 
 import org.springframework.stereotype.Service;
 
@@ -30,10 +28,10 @@ public class ExerciseService {
     private static final double DEFAULT_MAX_POINTS = 20;
     private static final long DEFAULT_TEACHER_ID = 1;
 
-    private final JdbcExerciseRepository exerciseRepository;
-    private final JdbcStudentRepository studentRepository;
+    private final Exercises exerciseRepository;
+    private final Students studentRepository;
 
-    public ExerciseService(JdbcExerciseRepository exerciseRepository, JdbcStudentRepository studentRepository) {
+    public ExerciseService(Exercises exerciseRepository, Students studentRepository) {
         this.exerciseRepository = exerciseRepository;
         this.studentRepository = studentRepository;
     }

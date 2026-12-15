@@ -11,6 +11,7 @@ import hei.school.domain.Submission;
 import hei.school.domain.SubmissionToGrade;
 import hei.school.domain.SubmissionWithExercise;
 import hei.school.service.GradeableSubmissions;
+import hei.school.service.Submissions;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Repository;
  * <p>This repository is the only place that knows the columns of the {@code submission} table.
  */
 @Repository
-public class JdbcSubmissionRepository implements GradeableSubmissions {
+public class JdbcSubmissionRepository implements GradeableSubmissions, Submissions {
 
     private static final String FIND_TO_GRADE = """
             SELECT s.id AS submission_id, s.exercise_id, s.student_id, s.content, s.repo_url,
@@ -72,6 +73,7 @@ public class JdbcSubmissionRepository implements GradeableSubmissions {
      * @param submissionId the submission to read
      * @return the submission, empty when it does not exist
      */
+    @Override
     public Optional<SubmissionWithExercise> findById(long submissionId) {
         List<SubmissionWithExercise> submissions = jdbcTemplate.query(FIND_BY_ID, (resultSet, rowNumber) ->
                 new SubmissionWithExercise(submissionOf(resultSet), exerciseOf(resultSet)),
@@ -86,6 +88,7 @@ public class JdbcSubmissionRepository implements GradeableSubmissions {
      * @param studentId the student
      * @return {@code true} when the student already submitted this exercise
      */
+    @Override
     public boolean existsFor(long exerciseId, long studentId) {
         Integer submissions = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM submission WHERE exercise_id = ? AND student_id = ?", Integer.class,
@@ -116,6 +119,7 @@ public class JdbcSubmissionRepository implements GradeableSubmissions {
      * @param submittedAt the moment of the submission
      * @return the identifier of the recorded submission
      */
+    @Override
     public long insert(long exerciseId, long studentId, String content, String repoUrl, LocalDateTime submittedAt) {
         Long submissionId = jdbcTemplate.queryForObject(
                 "INSERT INTO submission (exercise_id, student_id, content, repo_url, submitted_at) "

@@ -6,6 +6,7 @@ import java.util.Optional;
 import hei.school.domain.Exercise;
 import hei.school.domain.StudentExercise;
 import hei.school.domain.Submission;
+import hei.school.service.StudentSubmissions;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Repository;
  * {@code exercise_start} tables it joins with the {@code exercise} table.
  */
 @Repository
-public class JdbcTranscriptRepository {
+public class JdbcTranscriptRepository implements StudentSubmissions {
 
     private static final String FIND_EXERCISES_OF_STUDENT = """
             SELECT e.id, e.teacher_id, e.title, e.description, e.max_points, e.deadline, e.duration_minutes,
@@ -42,6 +43,7 @@ public class JdbcTranscriptRepository {
      * @param studentId the student whose exercises are listed
      * @return one entry per exercise of the school
      */
+    @Override
     public List<StudentExercise> findByStudent(long studentId) {
         return jdbcTemplate.query(FIND_EXERCISES_OF_STUDENT, (resultSet, rowNumber) -> {
             Exercise exercise = new Exercise(

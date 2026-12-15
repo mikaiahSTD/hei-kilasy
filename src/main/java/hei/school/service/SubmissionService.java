@@ -18,9 +18,6 @@ import hei.school.domain.SubmissionNotFoundException;
 import hei.school.domain.SubmissionReceipt;
 import hei.school.domain.SubmissionReview;
 import hei.school.domain.SubmissionWithExercise;
-import hei.school.persistence.JdbcExerciseRepository;
-import hei.school.persistence.JdbcStudentRepository;
-import hei.school.persistence.JdbcSubmissionRepository;
 
 import org.springframework.stereotype.Service;
 
@@ -36,12 +33,12 @@ public class SubmissionService {
 
     private static final String GITHUB_URL_PREFIX = "https://github.com/";
 
-    private final JdbcExerciseRepository exerciseRepository;
-    private final JdbcStudentRepository studentRepository;
-    private final JdbcSubmissionRepository submissionRepository;
+    private final Exercises exerciseRepository;
+    private final Students studentRepository;
+    private final Submissions submissionRepository;
 
-    public SubmissionService(JdbcExerciseRepository exerciseRepository, JdbcStudentRepository studentRepository,
-                             JdbcSubmissionRepository submissionRepository) {
+    public SubmissionService(Exercises exerciseRepository, Students studentRepository,
+                             Submissions submissionRepository) {
         this.exerciseRepository = exerciseRepository;
         this.studentRepository = studentRepository;
         this.submissionRepository = submissionRepository;

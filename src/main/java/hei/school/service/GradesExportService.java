@@ -9,7 +9,6 @@ import java.util.Locale;
 import hei.school.domain.ExportedGrade;
 import hei.school.domain.Grades;
 import hei.school.domain.Lateness;
-import hei.school.persistence.JdbcGradesExportRepository;
 
 import org.springframework.stereotype.Service;
 
@@ -24,9 +23,9 @@ public class GradesExportService {
 
     private static final DateTimeFormatter SUBMITTED_AT_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private final JdbcGradesExportRepository gradesExportRepository;
+    private final ExportedGrades gradesExportRepository;
 
-    public GradesExportService(JdbcGradesExportRepository gradesExportRepository) {
+    public GradesExportService(ExportedGrades gradesExportRepository) {
         this.gradesExportRepository = gradesExportRepository;
     }
 

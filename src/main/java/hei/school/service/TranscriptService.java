@@ -16,8 +16,6 @@ import hei.school.domain.StudentNotFoundException;
 import hei.school.domain.Submission;
 import hei.school.domain.Transcript;
 import hei.school.domain.TranscriptEntry;
-import hei.school.persistence.JdbcStudentRepository;
-import hei.school.persistence.JdbcTranscriptRepository;
 
 import org.springframework.stereotype.Service;
 
@@ -29,10 +27,10 @@ public class TranscriptService {
 
     private static final int AVERAGE_DECIMALS = 2;
 
-    private final JdbcTranscriptRepository transcriptRepository;
-    private final JdbcStudentRepository studentRepository;
+    private final StudentSubmissions transcriptRepository;
+    private final Students studentRepository;
 
-    public TranscriptService(JdbcTranscriptRepository transcriptRepository, JdbcStudentRepository studentRepository) {
+    public TranscriptService(StudentSubmissions transcriptRepository, Students studentRepository) {
         this.transcriptRepository = transcriptRepository;
         this.studentRepository = studentRepository;
     }

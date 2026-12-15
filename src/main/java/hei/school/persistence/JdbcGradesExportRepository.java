@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import hei.school.domain.ExportedGrade;
+import hei.school.service.ExportedGrades;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -16,7 +17,7 @@ import org.springframework.stereotype.Repository;
  * joins with the {@code student} and {@code exercise} tables.
  */
 @Repository
-public class JdbcGradesExportRepository {
+public class JdbcGradesExportRepository implements ExportedGrades {
 
     private static final String FIND_EXPORTED_GRADES = """
             SELECT st.reference, st.full_name, st.email, st.cohort,
@@ -39,6 +40,7 @@ public class JdbcGradesExportRepository {
      *
      * @return the submissions to export
      */
+    @Override
     public List<ExportedGrade> findAll() {
         return jdbcTemplate.query(FIND_EXPORTED_GRADES, (resultSet, rowNumber) -> {
             LocalDate deadline = resultSet.getDate("deadline") == null
