@@ -12,6 +12,7 @@ import hei.school.domain.InvalidGradeException;
 import hei.school.domain.InvalidRequestException;
 import hei.school.domain.Lateness;
 import hei.school.domain.Student;
+import hei.school.domain.Submission;
 import hei.school.domain.SubmissionNotFoundException;
 import hei.school.domain.SubmissionToGrade;
 
@@ -52,6 +53,9 @@ public class GradingService {
         SubmissionToGrade submissionToGrade = submissions.findToGrade(submissionId)
                 .orElseThrow(() -> new SubmissionNotFoundException(submissionId));
         Exercise exercise = submissionToGrade.exercise();
+        Submission submission = submissionToGrade.submission();
+        Student student = submissionToGrade.student();
+
         BigDecimal maxPoints = exercise.maxPoints();
         BigDecimal rawPoints = BigDecimal.valueOf(points);
         if (rawPoints.signum() < 0 || rawPoints.compareTo(maxPoints) > 0) {
@@ -59,7 +63,7 @@ public class GradingService {
         }
 
         LocalDate deadline = exercise.deadline();
-        LocalDateTime submittedAt = submissionToGrade.submission().submittedAt();
+        LocalDateTime submittedAt = submission.submittedAt();
         BigDecimal gradeOutOf20 = Grades.applyPenalty(
                 Grades.gradeOutOf20(rawPoints, maxPoints),
                 Lateness.penaltyRate(deadline, submittedAt));
@@ -68,7 +72,7 @@ public class GradingService {
         submissions.saveGrade(submissionId, rawPoints, feedback);
 
         Grade grade = new Grade(submissionId, exercise.title(), rawPoints, maxPoints, gradeOutOf20, late, feedback);
-        notifyStudent(submissionToGrade.student(), grade);
+        notifyStudent(student, grade);
         return grade;
     }
 

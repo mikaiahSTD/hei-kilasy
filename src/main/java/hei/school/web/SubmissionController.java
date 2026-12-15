@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import hei.school.domain.Exercise;
+import hei.school.domain.Submission;
 import hei.school.domain.SubmissionReceipt;
 import hei.school.domain.SubmissionReview;
 import hei.school.service.SubmissionService;
@@ -75,17 +77,20 @@ public class SubmissionController {
     @GetMapping("/submissions/{id}")
     public ResponseEntity<SubmissionDetails> get(@PathVariable long id) {
         SubmissionReview review = submissionService.read(id);
-        Double rawPoints = review.isGraded() ? review.submission().rawPoints().doubleValue() : null;
+        Submission submission = review.submission();
+        Exercise exercise = review.exercise();
+
+        Double rawPoints = review.isGraded() ? submission.rawPoints().doubleValue() : null;
         Double grade = review.isGraded() ? review.gradeOutOf20().doubleValue() : null;
-        String feedback = review.isGraded() ? review.submission().feedback() : null;
+        String feedback = review.isGraded() ? submission.feedback() : null;
 
         return ResponseEntity.ok(new SubmissionDetails(
-                review.submission().id(),
-                review.exercise().title(),
-                review.submission().studentId(),
-                review.submission().content(),
-                review.submission().repoUrl(),
-                review.submission().submittedAt(),
+                submission.id(),
+                exercise.title(),
+                submission.studentId(),
+                submission.content(),
+                submission.repoUrl(),
+                submission.submittedAt(),
                 review.late(),
                 rawPoints,
                 grade,

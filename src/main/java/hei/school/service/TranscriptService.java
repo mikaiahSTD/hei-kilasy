@@ -4,8 +4,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import hei.school.domain.Exercise;
 import hei.school.domain.Grades;
@@ -70,14 +72,15 @@ public class TranscriptService {
 
     private TranscriptEntry entryOf(StudentExercise studentExercise) {
         Exercise exercise = studentExercise.exercise();
-        if (studentExercise.submission().isEmpty()) {
+        Optional<Submission> maybeSubmission = studentExercise.submission();
+        if (maybeSubmission.isEmpty()) {
             String status = exercise.deadline() != null && exercise.deadline().isBefore(LocalDate.now())
                     ? "NON RENDU" : "À RENDRE";
             return new TranscriptEntry(exercise.title(), exercise.deadline(), exercise.durationMinutes(), null, null,
                     null, status, null, null);
         }
 
-        Submission submission = studentExercise.submission().get();
+        Submission submission = maybeSubmission.get();
         boolean late = Lateness.isLate(exercise.deadline(), submission.submittedAt());
         Long timeUsedMinutes = timeUsedMinutes(exercise, studentExercise, submission);
         if (submission.rawPoints() == null) {
@@ -93,9 +96,10 @@ public class TranscriptService {
     }
 
     private Long timeUsedMinutes(Exercise exercise, StudentExercise studentExercise, Submission submission) {
-        if (exercise.durationMinutes() == null || studentExercise.startedAt().isEmpty()) {
+        Optional<LocalDateTime> startedAt = studentExercise.startedAt();
+        if (exercise.durationMinutes() == null || startedAt.isEmpty()) {
             return null;
         }
-        return Duration.between(studentExercise.startedAt().get(), submission.submittedAt()).toMinutes();
+        return Duration.between(startedAt.get(), submission.submittedAt()).toMinutes();
     }
 }
