@@ -1,7 +1,6 @@
 package hei.school;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -170,17 +169,21 @@ class GradingEndpointCharacterizationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    @DisplayName("current behavior: a failing notification makes the whole request fail")
-    void currentBehaviorFailsTheRequestWhenTheNotificationFails() {
+    @DisplayName("the grading succeeds even when the notification fails")
+    void keepsTheGradeWhenTheNotificationFails() throws Exception {
         doThrow(new MailSendException("SMTP server unreachable"))
                 .when(mailSender).send(any(SimpleMailMessage.class));
 
-        assertThatThrownBy(() -> mockMvc.perform(put("/submissions/1/grade")
+        mockMvc.perform(put("/submissions/1/grade")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"points": 16}"""))
-                .andExpect(status().isOk()))
-                .hasRootCauseInstanceOf(MailSendException.class);
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"id": 1, "rawPoints": 16.0, "maxPoints": 20.0, "grade": 16.0, "late": false, "feedback": null}""",
+                        true));
+
+        assertThat(rawPointsOf(1)).isEqualByComparingTo("16");
     }
 
     private BigDecimal rawPointsOf(long submissionId) {

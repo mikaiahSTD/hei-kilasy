@@ -9,9 +9,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class SubmissionController {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(SubmissionController.class);
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -206,14 +211,19 @@ public class SubmissionController {
         emailBody += "\nL'équipe Kilasy";
         emailMessage.setText(emailBody);
 
-        mailSender.send(emailMessage);
-        System.out.println("Email de note envoyé à " + submission.get("email"));
+        try {
+            mailSender.send(emailMessage);
+            LOGGER.info("Email de note envoyé à {}", submission.get("email"));
+        } catch (MailException mailFailure) {
+            // The grade is saved: a failing notification must not fail the grading.
+            LOGGER.warn("Email de note non envoyé à {} : {}", submission.get("email"), mailFailure.getMessage());
+        }
     }
 
-    /** The SMS provider is not chosen yet: the message is only printed. */
+    /** The SMS provider is not chosen yet: the message is only logged. */
     private void printGradeSms(Map<String, Object> submission, BigDecimal grade) {
-        System.out.println("[SMS] " + submission.get("phone") + " : Votre note pour « " + submission.get("title")
-                + " » est disponible : " + grade.toPlainString().replace('.', ',') + "/20.");
+        LOGGER.info("[SMS] {} : Votre note pour « {} » est disponible : {}/20.",
+                submission.get("phone"), submission.get("title"), grade.toPlainString().replace('.', ','));
     }
 
     private Map<String, Object> gradeResponse(long submissionId, double points, double maxPoints, BigDecimal grade,
