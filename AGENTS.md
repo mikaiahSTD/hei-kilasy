@@ -255,4 +255,17 @@ Before considering a change complete:
 *Checklists filled in on 2026-12-16, at the end of the error handling and validation campaign
 (`REFACTORING_REPORT.md` Part B), updating the 2026-12-15 checklists.*
 
+**Controller design review after Part C (2026-12-16):**
+- **Cohesion:** controllers contain only routes, `@Valid` triggers and HTTP status/response
+  selection; the request/response records and their validation/JSON annotations live in
+  `hei.school.web.dto`, and domain-to-response mapping lives in each response record's `from(...)`
+  factory. Each controller now changes only when its HTTP contract changes (28–60 lines each).
+- **Coupling:** controllers depend on services and `web.dto`; `web.dto` depends on `domain` for
+  read-side factories, while `domain` imports nothing from `web`. Changing a JSON field touches one
+  DTO record; changing a domain field updates compiler-visible `from(...)` factories.
+- **Proportion:** no mapper class was added (each mapping is used in one place), no request record
+  was split unnecessarily, and `GradesExportController` keeps returning CSV text without a DTO.
+  `deadline` remains `String` and `maxPoints` remains `Double` in `ExerciseRequest`; they are listed
+  as possible follow-ups in `REFACTORING_REPORT.md` §13.4 instead of being changed here.
+
 Apply these principles with engineering judgment. They exist to reduce the cost and risk of future change, not to impose rigid rules regardless of context.

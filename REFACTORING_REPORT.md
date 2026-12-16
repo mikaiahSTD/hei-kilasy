@@ -699,3 +699,122 @@ Findings:
 - `ErrorResponse` is already a top-level record, but it still sits at the root of `hei.school.web`
   next to the controllers and the exception handler instead of with the other response records.
   It is used only by `ApiExceptionHandler` and its test.
+
+### 13.2 Step 2 — one record per file in `hei.school.web.dto`
+
+Commit `ff5d196` extracted every nested record into `src/main/java/hei/school/web/dto/`, one public
+record per file, in package `hei.school.web.dto`:
+
+| Record | Kind | Former location |
+| --- | --- | --- |
+| `ExerciseRequest` | request, validation annotations kept | `ExerciseController` |
+| `ExerciseResponse` | response | `ExerciseController` |
+| `ExerciseCreatedResponse` | response | `ExerciseController` |
+| `ExerciseStartRequest` | request, validation annotation kept | `ExerciseController` |
+| `ExerciseStartResponse` | response | `ExerciseController` |
+| `SubmissionRequest` | request, validation annotation kept | `SubmissionController` |
+| `SubmissionResponse` | response | `SubmissionController` |
+| `SubmissionDetails` | response, `@JsonInclude` kept | `SubmissionController` |
+| `GradeRequest` | request, validation annotation kept | `GradingController` |
+| `GradeResponse` | response | `GradingController` |
+| `StudentSummary` | response, `@JsonProperty("full_name")` kept | `StudentController` |
+| `TranscriptResponse` | response | `StudentController` |
+| `TranscriptLineResponse` | response, `@JsonInclude` fields kept | `StudentController` |
+| `ErrorResponse` | response, already top-level | moved from `hei.school.web` to `hei.school.web.dto` |
+
+The record Javadoc, validation annotations and messages, JSON annotations, field order, field names
+and field types are unchanged. Every controller was updated to import the records from `web.dto`;
+`ApiExceptionHandler` and `ApiExceptionHandlerTest` now import `hei.school.web.dto.ErrorResponse`.
+`mvn -B clean verify` after this step: **151 tests, 0 failures, 0 errors, BUILD SUCCESS**.
+
+### 13.3 Step 3 — domain-to-response mapping on response records
+
+Commit `299f2b6` moved each domain-to-response mapping into a static `from(...)` factory on the
+response record that owns the JSON shape:
+
+| Response record | Factory | Source domain type |
+| --- | --- | --- |
+| `ExerciseResponse` | `from(Exercise)` | `Exercise` |
+| `ExerciseCreatedResponse` | `from(Exercise)` | `Exercise` |
+| `ExerciseStartResponse` | `from(ExerciseStart)` | `ExerciseStart` |
+| `SubmissionResponse` | `from(SubmissionReceipt)` | `SubmissionReceipt` |
+| `SubmissionDetails` | `from(SubmissionReview)` | `SubmissionReview` |
+| `GradeResponse` | `from(Grade)` | `Grade` |
+| `StudentSummary` | `from(Student)` | `Student` |
+| `TranscriptResponse` | `from(Transcript)` | `Transcript` |
+| `TranscriptLineResponse` | `from(TranscriptEntry)` | `TranscriptEntry` |
+
+The two private mapping helpers in the controllers (`ExerciseController.responseOf(Exercise)` and
+`StudentController.lineOf(TranscriptEntry)`) were removed, as were the inline field-by-field
+response constructions. `SubmissionResponse.from` keeps the existing late/on-time message wording.
+Request records and `ErrorResponse` have no domain mapping and no factory.
+
+No mapper class was added: each mapping is needed in only one place (the response record), and the
+static factory is the smallest coherent home for it. The dependency direction is now explicit:
+`hei.school.web.dto` imports `hei.school.domain` for the read-side mapping, while `hei.school.domain`
+imports nothing from `hei.school.web` (verified by search). The controllers only call the service,
+choose the HTTP status and return the response record produced by its factory.
+`mvn -B clean verify` after this step: **151 tests, 0 failures, 0 errors, BUILD SUCCESS**.
+
+### 13.4 Step 4 — constraints and possible follow-ups
+
+No route, JSON field name, field type, validation message or HTTP status was changed. In particular,
+the request record fields explicitly mentioned by the prompt remain untouched:
+
+- `ExerciseRequest.deadline` stays a `String` annotated with
+  `@Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}", message = "L'échéance doit être au format AAAA-MM-JJ")`;
+- `ExerciseRequest.maxPoints` stays a `Double` annotated with
+  `@Positive(message = "Le barème doit être positif")`.
+
+Possible follow-ups, deliberately not done because they would change the public contract:
+
+1. **`ExerciseRequest.deadline` as `LocalDate`:** would move date-format parsing into Jackson and
+   change the accepted JSON type and the deserialization error message/status path. Keep `String`
+   until the API contract can change.
+2. **`ExerciseRequest.maxPoints` (and response numeric fields) as `BigDecimal`:** would avoid
+   `Double` to `BigDecimal` conversion (the service currently calls `BigDecimal.valueOf`), but it
+   changes the request/response field type and JSON number handling. It should be treated as an API
+   evolution, not a file-organization refactor.
+3. `ExerciseRequest` still allows `null` deadline/duration individually because the "deadline or
+   duration" rule is contextual and stays a business rule; adding `@NotNull` would duplicate or
+   contradict that rule.
+
+### 13.5 Final verification and controller design checklist
+
+Final command run on `2026-12-16` on branch `main` (after commits `fe13726`, `ff5d196`, `299f2b6`):
+
+```
+mvn -B clean verify
+```
+
+Real result:
+
+```
+[INFO] Tests run: 151, Failures: 0, Errors: 0, Skipped: 0
+[INFO] All coverage checks have been met.
+[INFO] BUILD SUCCESS
+```
+
+- 151 tests, 0 failures, 0 errors, 0 skipped (53 integration on PostgreSQL 17, 98 unit);
+- JaCoCo line coverage 565/574 = 98,4 % (gate 70 % met); branch coverage 138/164 = 84,1 %,
+  not enforced by the gate;
+- Flyway applied the 2 migrations on the fresh test database.
+
+**AGENTS.md design checklist — controllers:**
+
+- **Cohesion:** each controller now has one reason to change: the HTTP contract of its resource
+  (routes, status codes, request validation trigger, response factory selection). The record
+  definitions, validation annotations and domain-to-response field mappings no longer live in the
+  controllers; the four controllers are 28–60 lines long. `StudentController` still coordinates the
+  student list and transcript reads, and `SubmissionController` exposes both submit and read routes,
+  because both belong to the same HTTP resource and to the existing service boundaries; splitting
+  them would be a route-organization change outside this task.
+- **Coupling:** controllers depend on their service, on the request records for binding/validation
+  and on the response factories; changing a JSON field now touches only its `web.dto` record, and
+  changing a domain field touches the relevant `from(...)` factory and compiler-visible call sites.
+  The dependency `web -> service`/`domain` is one-way; `domain` still has no import from `web`.
+- **Proportion:** no mapper class, no new service and no new HTTP layer were added. Static factories
+  sit on the response records, reusing the existing records; request records keep their existing
+  annotations and messages, and business rules remain in the services. `GradesExportController`
+  returns raw CSV text and deliberately has no response record, since forcing a DTO there would be
+  abstraction without a need.
