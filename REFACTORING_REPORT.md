@@ -439,3 +439,26 @@ Success response branches in controllers are not error branches:
 5. **The domain exceptions already exist.** The nine business exceptions required by Step 2 are
    in `hei.school.domain` and are thrown by the services; no controller imports a domain exception,
    and `ApiExceptionHandler` is the only web class that knows them. This will be confirmed in Step 2.
+
+### 12.2 Step 2 — explicit business failures in `domain`
+
+The inventory showed that the previous refactoring (commit `501f80b`) had already created the nine
+business exceptions in `hei.school.domain` and had moved every expected failure to them:
+`DuplicateSubmissionException`, `ExerciseNotFoundException`, `ExerciseNotStartedException`,
+`ExerciseNotTimedException`, `ExerciseTimeExpiredException`, `InvalidGradeException`,
+`InvalidRequestException`, `StudentNotFoundException` and `SubmissionNotFoundException`.
+
+No new exception class was added: adding a second hierarchy or splitting `InvalidRequestException`
+into one class per message would not answer an observed need, and the existing messages are the
+frozen API contract (for example the integration tests assert them literally). The review confirmed
+that:
+
+- each expected business failure is thrown as one of those domain classes;
+- none of the messages contains a stack trace, a SQL statement, a class name or a framework name;
+- the technical failures (`IllegalArgumentException` in the pure rules, `IllegalStateException` in
+  the repositories, database and mail errors) remain technical failures and are not disguised as
+  business errors;
+- `InvalidRequestException` is only used for invalid request content whose wording is already
+  written for the API caller.
+
+`DomainExceptionTest` locks those properties without needing a database or a Spring context.
