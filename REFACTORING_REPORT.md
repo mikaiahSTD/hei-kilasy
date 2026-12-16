@@ -462,3 +462,30 @@ that:
   written for the API caller.
 
 `DomainExceptionTest` locks those properties without needing a database or a Spring context.
+
+### 12.3 Step 3 — one advice, including the catch-all
+
+`ApiExceptionHandler` remains the single `@RestControllerAdvice` of the `web` package. The ten
+existing mappings (status and JSON body) are unchanged. What was added:
+
+- `@ExceptionHandler(Exception.class)` (`ApiExceptionHandler.java:87-91` after this step) logs the
+  failure with its stack trace through SLF4J (`log.error("Échec inattendu lors du traitement de la requête", failure)`),
+  and answers `500` with `{"error": "Erreur interne du serveur"}`. The response never contains the
+  exception message, the SQL, the stack trace or a class name.
+- The advice now uses Lombok's `@Slf4j` instead of a hand-written `LoggerFactory` field. This is
+  the only Lombok annotation used: no domain record, DTO or domain object uses Lombok, and the
+  explicit constructor injection of the services and controllers was left untouched because it is
+  clear and already tested. The dependency was supplied in the working tree for this campaign.
+- No controller contained duplicated try/catch or error-building code after the previous design
+  refactoring: the search of `src/main/java/hei/school/web` shows no `try`/`catch` and only
+  success `ResponseEntity` branches in the controllers. Nothing had to be removed there.
+
+Tests added in `hei.school.web.ApiExceptionHandlerTest` (12 tests, no Spring context):
+
+- every one of the ten existing mappings is asserted directly for its status and error body;
+- the catch-all is asserted directly for its `500`, its generic body, the absence of the internal
+  message in the body, and the `ERROR` log event carrying the original exception as cause;
+- a standalone MockMvc test proves the advice actually translates an unexpected controller
+  exception to `500` with the same `{"error": "..."}` shape.
+
+All 127 previous tests still pass; the new tests do not need a database nor a mail server.

@@ -10,8 +10,8 @@ import hei.school.domain.InvalidRequestException;
 import hei.school.domain.StudentNotFoundException;
 import hei.school.domain.SubmissionNotFoundException;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -22,16 +22,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  *
  * <p>A failure that the user can fix (a missing field, a submission that does not exist) is
  * answered with the status code that describes it. A body that cannot be read is a mistake of the
- * client, not a failure of the server.
+ * client, not a failure of the server. Any other failure is logged with its cause and answered
+ * with a generic message that exposes no internal detail.
  */
+@Slf4j
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ApiExceptionHandler.class);
-
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> onUnreadableBody(HttpMessageNotReadableException unreadableBody) {
-        LOGGER.warn("Corps de requête illisible : {}", unreadableBody.getMessage());
+        log.warn("Corps de requête illisible : {}", unreadableBody.getMessage());
         return ResponseEntity.badRequest().body(new ErrorResponse("Le corps de la requête est invalide"));
     }
 
@@ -47,25 +47,25 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ExerciseNotTimedException.class)
     public ResponseEntity<ErrorResponse> onExerciseNotTimed(ExerciseNotTimedException notTimed) {
-        LOGGER.warn("Exercice {} sans compte à rebours", notTimed.exerciseId());
+        log.warn("Exercice {} sans compte à rebours", notTimed.exerciseId());
         return ResponseEntity.badRequest().body(new ErrorResponse(notTimed.getMessage()));
     }
 
     @ExceptionHandler(SubmissionNotFoundException.class)
     public ResponseEntity<ErrorResponse> onUnknownSubmission(SubmissionNotFoundException unknownSubmission) {
-        LOGGER.warn("Soumission {} introuvable", unknownSubmission.submissionId());
+        log.warn("Soumission {} introuvable", unknownSubmission.submissionId());
         return ResponseEntity.status(404).body(new ErrorResponse(unknownSubmission.getMessage()));
     }
 
     @ExceptionHandler(StudentNotFoundException.class)
     public ResponseEntity<ErrorResponse> onUnknownStudent(StudentNotFoundException unknownStudent) {
-        LOGGER.warn("Étudiant {} introuvable", unknownStudent.studentId());
+        log.warn("Étudiant {} introuvable", unknownStudent.studentId());
         return ResponseEntity.status(404).body(new ErrorResponse(unknownStudent.getMessage()));
     }
 
     @ExceptionHandler(ExerciseNotFoundException.class)
     public ResponseEntity<ErrorResponse> onUnknownExercise(ExerciseNotFoundException unknownExercise) {
-        LOGGER.warn("Exercice {} introuvable", unknownExercise.exerciseId());
+        log.warn("Exercice {} introuvable", unknownExercise.exerciseId());
         return ResponseEntity.status(404).body(new ErrorResponse(unknownExercise.getMessage()));
     }
 
@@ -82,5 +82,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ExerciseTimeExpiredException.class)
     public ResponseEntity<ErrorResponse> onExpiredExercise(ExerciseTimeExpiredException expired) {
         return ResponseEntity.status(422).body(new ErrorResponse(expired.getMessage()));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> onUnexpectedFailure(Exception unexpectedFailure) {
+        log.error("Échec inattendu lors du traitement de la requête", unexpectedFailure);
+        return ResponseEntity.status(500).body(new ErrorResponse("Erreur interne du serveur"));
     }
 }
