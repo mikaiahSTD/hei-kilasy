@@ -11,6 +11,7 @@ import hei.school.domain.StudentNotFoundException;
 import java.util.Objects;
 
 import hei.school.domain.SubmissionNotFoundException;
+import hei.school.web.dto.ErrorResponse;
 
 import lombok.extern.slf4j.Slf4j;
 

@@ -1,10 +1,11 @@
 package hei.school.web;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 
 import hei.school.domain.Grade;
 import hei.school.service.GradingService;
+import hei.school.web.dto.GradeRequest;
+import hei.school.web.dto.GradeResponse;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,29 +23,6 @@ public class GradingController {
 
     public GradingController(GradingService gradingService) {
         this.gradingService = gradingService;
-    }
-
-    /**
-     * The body of the grading of a submission.
-     *
-     * @param points the points given by the teacher, on the scale of the exercise
-     * @param feedback the comment of the teacher
-     */
-    public record GradeRequest(
-            @NotNull(message = "points est obligatoire") Double points,
-            String feedback) {
-    }
-
-    /**
-     * The body returned by the grading of a submission.
-     */
-    public record GradeResponse(
-            long id,
-            double rawPoints,
-            double maxPoints,
-            double grade,
-            boolean late,
-            String feedback) {
     }
 
     @PutMapping("/submissions/{id}/grade")

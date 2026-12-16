@@ -23,6 +23,7 @@ import hei.school.domain.InvalidGradeException;
 import hei.school.domain.InvalidRequestException;
 import hei.school.domain.StudentNotFoundException;
 import hei.school.domain.SubmissionNotFoundException;
+import hei.school.web.dto.ErrorResponse;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

@@ -1,4 +1,4 @@
-package hei.school.web;
+package hei.school.web.dto;
 
 /**
  * The body returned by the API when a request is rejected.
