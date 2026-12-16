@@ -818,3 +818,252 @@ Real result:
   annotations and messages, and business rules remain in the services. `GradesExportController`
   returns raw CSV text and deliberately has no response record, since forcing a DTO there would be
   abstraction without a need.
+
+---
+
+# Part D — Comments and names
+
+Task: remove comments that only restate what the code says. Keep or add a comment only when it
+states a reason, a constraint, or a contract the signature cannot express (ordering, null meaning,
+failure behavior, units, thread-safety, idempotency). This part changes no behavior, route or JSON.
+
+## 14. Comment inventory across `src/main`
+
+Verdicts: **remove** = restates the code; **keep** = states a reason, constraint or hidden contract;
+**rename** = the comment reveals that the name does not say what the method does.
+
+`KilasyApplication.java` and `V1__create_schema.sql` have no comments. The files without any
+Javadoc or comment are listed at the end of this section.
+
+### 14.1 `domain`
+
+| File | Comment / Javadoc | Verdict | Reason / action |
+| --- | --- | --- | --- |
+| `DuplicateSubmissionException.java` | Class Javadoc (l.3-5): "The student already submitted this exercise." | remove | Restates the class name and the exception message. |
+| `Exercise.java` | Class Javadoc summary (l.7): "An exercise published by a teacher." | remove | Restates the record name and `teacherId`. |
+| `Exercise.java` | `@param id`, `@param teacherId`, `@param title`, `@param description` | remove | Trivial restatement of the component names. |
+| `Exercise.java` | `@param maxPoints` "the scale of the exercise, the points are counted on it" | keep | Domain meaning/scale of the field. |
+| `Exercise.java` | `@param deadline` "the day after which a submission is late, `null` when the exercise has none" | keep | Null meaning and lateness boundary. |
+| `Exercise.java` | `@param durationMinutes` "the duration of a timed exercise, `null` when the exercise is not timed" | keep | Null meaning; field name carries the unit. |
+| `Exercise.java` | `window()` Javadoc (l.26-30) | remove | Restates `return new FixedDeadline(deadline)` and the method name. |
+| `ExerciseNotFoundException.java` | Class Javadoc (l.3-5) "The exercise does not exist." | remove | Restates class name and message. |
+| `ExerciseNotStartedException.java` | Class Javadoc (l.3-5) | remove | Restates class name and message. |
+| `ExerciseNotTimedException.java` | Class Javadoc (l.3-5) | remove | Restates class name and message. |
+| `ExerciseStart.java` | Class Javadoc summary (l.6) | remove | Restates the record name. |
+| `ExerciseStart.java` | `@param exerciseId`, `@param studentId`, `@param startedAt` | remove | Trivial restatement of component names. |
+| `ExerciseStart.java` | `@param durationMinutes` "the duration of the exercise, in minutes" | keep | Unit. |
+| `ExerciseStart.java` | `@param endsAt` "the moment the student must have finished" | keep | Meaning of the computed end moment. |
+| `ExerciseStart.java` | `@param newlyStarted` "whether the exercise was started by this very request" | keep | Boolean contract that the status selection depends on. |
+| `ExerciseTimeExpiredException.java` | Class Javadoc (l.5-7) | remove | Restates class name and message. |
+| `ExportedGrade.java` | Class Javadoc summary (l.8) "A graded submission..." | keep, corrected | States the export purpose; the wording is corrected because ungraded submissions are also exported (`rawPoints` may be null). |
+| `ExportedGrade.java` | `@param reference`, `studentName`, `email`, `cohort`, `exerciseTitle`, `deadline`, `submittedAt` | remove | Trivial restatement of component names. |
+| `ExportedGrade.java` | `@param rawPoints` "`null` when the submission is not graded yet" | keep | Null meaning. |
+| `ExportedGrade.java` | `@param maxPoints` "the scale of the exercise" | keep | Domain scale needed to interpret the points. |
+| `FixedDeadline.java` | Class Javadoc (l.8-16): fixed-day window and the lateness rule (10 % per started day, 50 % cap, no deadline = no late submission) | keep | Domain rule and reason for the record. |
+| `FixedDeadline.java` | `@param deadline` "`null` when the exercise has none" | keep | Null meaning. |
+| `FixedDeadline.java` | `PENALTY_PER_DAY` comment | keep | Domain meaning of the constant. |
+| `FixedDeadline.java` | `MAX_PENALTY_DAYS` comment | keep | Domain meaning/cap of the constant. |
+| `FixedDeadline.java` | `penaltyRate` description (10 %/50 % rule) | keep | States the exact penalty contract. |
+| `FixedDeadline.java` | `penaltyRate` `@param submittedAt` | remove | Trivial restatement of the parameter name. |
+| `FixedDeadline.java` | `penaltyRate` `@return` "between 0 and 0.5" | keep | Range contract not expressible by `BigDecimal`. |
+| `Grade.java` | Class Javadoc summary (l.6) | remove | Restates the record name. |
+| `Grade.java` | `@param submissionId`, `@param exerciseTitle`, `@param feedback` | remove | Trivial restatement of component names. |
+| `Grade.java` | `@param rawPoints`, `@param maxPoints`, `@param gradeOutOf20`, `@param late` | keep | Scale, out-of-20 and lateness semantics that the types do not express. |
+| `Grades.java` | Class Javadoc (l.6-12) | keep | Single source of truth, scale 20, half-up rounding rule, purity. |
+| `Grades.java` | `GRADE_SCALE`, `DECIMALS`, `ROUNDING` comments | keep | Domain meaning/unit/single rounding rule. |
+| `Grades.java` | `gradeOutOf20` description and `@param rawPoints`/`@param maxPoints` constraints | keep | Formula, rounding and strict-positivity constraint. |
+| `Grades.java` | `gradeOutOf20` `@return` | remove | The method name already says out of 20. |
+| `Grades.java` | `gradeOutOf20` `@throws IllegalArgumentException` | keep | Failure condition. |
+| `Grades.java` | `applyPenalty` description, `@param grade`, `@param penaltyRate` and `@throws` | keep | Rounding rule, input units/range and failure condition. |
+| `Grades.java` | `applyPenalty` `@return` | keep | Adds the out-of-20 result scale. |
+| `InvalidGradeException.java` | Class Javadoc (l.5-7) | keep | States what "invalid grade" means (outside the exercise scale), which the constructor signature does not. |
+| `InvalidRequestException.java` | Class Javadoc (l.3-7) | keep | States the user-facing message contract (translated by the advice). |
+| `Student.java` | Class Javadoc summary (l.3) | remove | Restates the record name. |
+| `Student.java` | `@param id`, `@param fullName` | remove | Trivial restatement of component names. |
+| `Student.java` | `@param reference` "school reference", `email` "used to send the grades", `phone` "used to send the SMS", `cohort` "promotion" | keep | Domain meaning/why the fields exist. |
+| `Student.java` | `firstName()` Javadoc (l.21) | keep | States the notification purpose; implementation `split(" ")[0]` matches the sample data. |
+| `StudentExercise.java` | Class Javadoc summary (l.6-7) | remove | Restates the record name and components. |
+| `StudentExercise.java` | `@param exercise` | remove | Trivial restatement. |
+| `StudentExercise.java` | `@param submission` "empty when the student did not submit" and `@param startedAt` "empty when it was never started" | keep | Empty `Optional` meaning. |
+| `StudentNotFoundException.java` | Class Javadoc (l.3-5) | remove | Restates class name and message. |
+| `Submission.java` | Class Javadoc summary (l.6-7) | remove | Restates the record name/fields. |
+| `Submission.java` | `@param id`, `exerciseId`, `studentId`, `submittedAt`, `feedback` | remove | Trivial restatement of component names. |
+| `Submission.java` | `@param content` "the code of the student", `@param repoUrl` "the link to the repository" | keep | Clarifies the meaning of ambiguous field names. |
+| `Submission.java` | `@param rawPoints` "`null` when the submission is not graded yet" | keep | Null meaning. |
+| `SubmissionNotFoundException.java` | Class Javadoc (l.3-5) "The submission to grade does not exist." | remove | Restates the class name; "to grade" is also inaccurate because `SubmissionService.read` throws it too. |
+| `SubmissionReceipt.java` | Class Javadoc summary (l.5-6) | remove | Restates the record name/purpose. |
+| `SubmissionReceipt.java` | `@param id`, `@param submittedAt` | remove | Trivial restatement. |
+| `SubmissionReceipt.java` | `@param late` "sent after the deadline" | keep | Meaning of the boolean. |
+| `SubmissionReview.java` | Class Javadoc (l.5-8) | keep | States the purpose of the aggregate (what the teacher reads before grading); trivial `@param submission`/`@param exercise` removed. |
+| `SubmissionReview.java` | `@param gradeOutOf20` "`null` when not graded yet" and `@param late` "sent after the deadline" | keep | Null meaning and lateness meaning. |
+| `SubmissionToGrade.java` | Whole class Javadoc (l.3-7) | remove | Restates the record name and components; purpose is carried by the name. |
+| `SubmissionWindow.java` | Class Javadoc (l.5-10) | keep | Composition design reason ("composed, not inherited"). |
+| `SubmissionWindow.java` | `isLate` Javadoc (l.13-18) | remove | Restates the method name and parameters. |
+| `SubmissionWithExercise.java` | Whole class Javadoc (l.3-8) | remove | Restates the record name and components. |
+| `TimeLimit.java` | Class Javadoc (l.6-16) | keep | Semantics, and the explicit fact that it is not wired into API/DB (reason/limitation). |
+| `TimeLimit.java` | `@param startedAt` | remove | Trivial restatement. |
+| `TimeLimit.java` | `@param limit` "the duration of the exercise" | keep | Meaning of `limit`. |
+| `TimeLimit.java` | `endsAt()` Javadoc (l.33-37) | remove | Restates the method name/body. |
+| `Transcript.java` | Class Javadoc summary (l.8-9) | keep | States the structural contract "one line per exercise of the school". |
+| `Transcript.java` | `@param reference`, `student`, `email`, `cohort`, `exercises` | remove | Trivial restatement of component names. |
+| `Transcript.java` | `@param average` "`null` when nothing is graded yet" | keep | Null meaning. |
+| `TranscriptEntry.java` | Whole class Javadoc (l.7-11) | remove | Summary restates the record; the paragraph "fields ... absent, not null" is factually wrong for the domain record (the fields are null; only `TranscriptLineResponse` omits them from JSON). |
+
+### 14.2 `notification`
+
+| File | Comment / Javadoc | Verdict | Reason / action |
+| --- | --- | --- | --- |
+| `EmailGradeNotifier.java` | Class Javadoc (l.15-20) | keep | Responsibility, and the failure contract: a mail server down is logged and does not fail grading because the grade is saved. |
+| `EmailGradeNotifier.java` | `gradePublished` Javadoc (l.35-40) | remove | Restates the interface method and parameter names. |
+| `EmailGradeNotifier.java` | Inline catch comment (l.53) "The grade is saved: a failing notification must not fail the grading." | keep | Why the `MailException` is caught and logged. |
+| `SmsGradeNotifier.java` | Class Javadoc (l.12-16) | keep | States why it only logs: the SMS provider is not chosen yet. |
+| `SmsGradeNotifier.java` | `gradePublished` Javadoc (l.23-28) | remove | Restates the method and is misleading (the body logs, it does not send an SMS). |
+
+### 14.3 `persistence`
+
+| File | Comment / Javadoc | Verdict | Reason / action |
+| --- | --- | --- | --- |
+| `JdbcExerciseRepository.java` | Class Javadoc (l.15-20) | keep | Design constraint: only place that knows the columns of `exercise`/`exercise_start`. |
+| `JdbcExerciseRepository.java` | `findAll` description "closest deadline first" | keep | Ordering contract (`ORDER BY deadline`). `@return` restates the return type and is removed. |
+| `JdbcExerciseRepository.java` | `findById` summary and `@param` | remove | Restates the method name/parameter. |
+| `JdbcExerciseRepository.java` | `findById` `@return` "empty when it does not exist" | keep | Empty `Optional` meaning. |
+| `JdbcExerciseRepository.java` | `insert` Javadoc "Publishes an exercise and gives its identifier." | rename | Name `insert` hides the domain operation: rename `publish` in Step 3. Keep `@return` identifier and `durationMinutes` unit; remove trivial parameter tags. |
+| `JdbcExerciseRepository.java` | `findStart` summary and `@param` | remove | Restates the method name/parameters. |
+| `JdbcExerciseRepository.java` | `findStart` `@return` "empty when the student did not start" | keep | Empty `Optional` meaning. |
+| `JdbcExerciseRepository.java` | `recordStart` Javadoc (l.111-117) | remove | Restates the method name and parameters. |
+| `JdbcGradesExportRepository.java` | Class Javadoc (l.13-18) | keep | Design constraint: only place that knows the queried columns. |
+| `JdbcGradesExportRepository.java` | `findAll` description and `@return` | remove | Restates the method/return type; replace with the ordering contract on `ExportedGrades` (verified `ORDER BY st.full_name, e.deadline`). |
+| `JdbcStudentRepository.java` | Class Javadoc (l.12-16) | keep | Design constraint on the `student` columns. |
+| `JdbcStudentRepository.java` | `findAll` description "by name" | keep | Ordering contract (`ORDER BY full_name`). `@return` removed. |
+| `JdbcStudentRepository.java` | `findById` summary and `@param` | remove | Restates the method name/parameter. |
+| `JdbcStudentRepository.java` | `findById` `@return` "empty when it does not exist" | keep | Empty `Optional` meaning. |
+| `JdbcStudentRepository.java` | `existsById` Javadoc (l.61-66) | remove | Restates the method name/boolean return. |
+| `JdbcSubmissionRepository.java` | Class Javadoc (l.19-23) | keep | Design constraint on the `submission` columns. |
+| `JdbcSubmissionRepository.java` | `findToGrade` summary and `@param` | remove | Restates the method name/parameter. |
+| `JdbcSubmissionRepository.java` | `findToGrade` `@return` "empty when it does not exist" | keep | Empty `Optional` meaning. |
+| `JdbcSubmissionRepository.java` | `findById` summary and `@param` | remove | Restates the method name/parameter. |
+| `JdbcSubmissionRepository.java` | `findById` `@return` "empty when it does not exist" | keep | Empty `Optional` meaning. |
+| `JdbcSubmissionRepository.java` | `existsFor` summary "already submitted an exercise" | keep | States the uniqueness rule; `@param`/`@return` removed as restatements. |
+| `JdbcSubmissionRepository.java` | `saveGrade` Javadoc (l.99-105) | remove | Restates the method name and parameters. |
+| `JdbcSubmissionRepository.java` | `insert` Javadoc "Records a submission and gives its identifier." | rename | Name `insert` hides the domain operation: rename `recordSubmission` in Step 3. Keep `@return` identifier; remove trivial parameter tags. |
+| `JdbcTranscriptRepository.java` | Class Javadoc (l.14-19) | keep | Design constraint on the joined columns. |
+| `JdbcTranscriptRepository.java` | `findByStudent` summary and `@param` | remove | Restates the method name/parameters. |
+| `JdbcTranscriptRepository.java` | `findByStudent` `@return` "one entry per exercise of the school" | keep, completed | Structural contract; add the verified ordering (`ORDER BY e.deadline`). |
+
+### 14.4 `service`
+
+| File | Comment / Javadoc | Verdict | Reason / action |
+| --- | --- | --- | --- |
+| `Exercises.java` | Class Javadoc (l.11-13) | keep | States that the port covers both exercises and countdowns, which the name alone does not. |
+| `Exercises.java` | `findAll` description "closest deadline first" | keep | Ordering contract; `@return` removed. |
+| `Exercises.java` | `findById` summary and `@param` | remove | Restates the method name/parameter. |
+| `Exercises.java` | `findById` `@return` "empty when it does not exist" | keep | Empty `Optional` meaning. |
+| `Exercises.java` | `insert` Javadoc "Publishes an exercise and gives its identifier." | rename | The example given by the prompt: documented as publishing but named `insert`. Rename to `publish`; keep `@return` identifier and `durationMinutes` unit. |
+| `Exercises.java` | `findStart` summary and `@param` | remove | Restates the method name/parameters. |
+| `Exercises.java` | `findStart` `@return` "empty when the student did not start" | keep | Empty `Optional` meaning. |
+| `Exercises.java` | `recordStart` Javadoc (l.54-60) | remove | Restates the method name and parameters. |
+| `ExerciseService.java` | Class Javadoc (l.19-24) | keep, trimmed | "The exercise rules of the school" and actor summary restate the class; the idempotency contract ("starting twice keeps the first start") is real and is kept on `start()`. |
+| `ExerciseService.java` | `list` description "closest deadline first" | keep | Ordering contract; `@return` removed. |
+| `ExerciseService.java` | `read` summary/`@param`/`@return` | remove | Trivial restatement. |
+| `ExerciseService.java` | `read` `@throws ExerciseNotFoundException` | keep | Failure behavior. |
+| `ExerciseService.java` | `create` Javadoc summary "Publishes an exercise." | rename | Rename `create` to `publish` to match the domain operation; the one-line summary then restates the name and is removed. |
+| `ExerciseService.java` | `create` `@param title` mandatory, `deadline` format, `durationMinutes` unit, `maxPoints` default 20, `@throws InvalidRequestException` | keep | Constraints/default/failure behavior not expressible by the types. |
+| `ExerciseService.java` | `create` `@param description`, `@param teacherId`, `@return` | remove | Restate the parameters/return type. |
+| `ExerciseService.java` | Inline TODO (l.89) on default teacher until authentication exists | keep | States why the default owner exists. |
+| `ExerciseService.java` | `start` description "Starts a timed exercise for a student." | remove | Restates the method name. |
+| `ExerciseService.java` | `start` paragraph "Starting an exercise already started keeps the first start." | keep | Idempotency contract. |
+| `ExerciseService.java` | `start` `@param` and `@return` | remove | Trivial restatement of parameters/return. |
+| `ExerciseService.java` | `start` `@throws` lines | keep | Failure conditions. |
+| `ExportedGrades.java` | Class Javadoc (l.7-9) | remove | Restates the interface name. |
+| `ExportedGrades.java` | `findAll` Javadoc (l.12-16) | replace | Existing text restates the method/return type; replaced by the verified ordering contract on the interface (`ORDER BY st.full_name, e.deadline`). |
+| `GradeableSubmissions.java` | Class Javadoc summary (l.9) | remove | Restates the interface name. |
+| `GradeableSubmissions.java` | Class Javadoc paragraph (l.11-12) | keep | States why the port is segregated (what grading needs from storage). |
+| `GradeableSubmissions.java` | `findToGrade` summary and `@param` | remove | Restates the method name/parameter. |
+| `GradeableSubmissions.java` | `findToGrade` `@return` "empty when it does not exist" | keep | Empty `Optional` meaning. |
+| `GradeableSubmissions.java` | `saveGrade` Javadoc (l.24-30) | remove | Restates the method name and parameters. |
+| `GradeNotifier.java` | Class Javadoc (l.6-11) | keep | Business-vocabulary port and why it knows nothing of a channel. |
+| `GradeNotifier.java` | `gradePublished` Javadoc (l.14-19) | remove | Restates the method name and parameters. |
+| `GradesExportService.java` | Class Javadoc (l.15-17) | keep | Reason: the registrar's file is opened in Excel with a semicolon separator. |
+| `GradesExportService.java` | `exportAsCsv` Javadoc (l.32-36) | remove | Restates the method name/return type. |
+| `GradesExportService.java` | `noteOf` comment "empty when it is not graded yet" | keep, completed | Null-to-empty contract; wording completed to mention CSV formatting. |
+| `GradesExportService.java` | `formatSubmittedAt` Javadoc (l.71-74) | keep, corrected | Explains the historical file format; corrected because the implementation always writes a dot and at least `0` (`.0` when there is no fraction), as the unit test shows (`2026-11-09 18:00:00.0`). |
+| `GradingService.java` | Class Javadoc (l.20-26) | remove | Restates the class/flow; the overbroad "notification never fails grading" claim is not true for arbitrary notifiers and is replaced by the exact save-then-notify order on `grade`. |
+| `GradingService.java` | `grade` description "Grades a submission and notifies the student." | keep, completed | Side-effect contract; completed to state that the grade is saved before notifying. |
+| `GradingService.java` | `grade` `@param submissionId`, `@param feedback`, `@return` | remove | Trivial restatement. |
+| `GradingService.java` | `grade` `@param points` "on the scale of the exercise" | keep | Scale/unit. |
+| `GradingService.java` | `grade` `@throws` lines | keep | Failure conditions. |
+| `Students.java` | Class Javadoc (l.8-10) | remove | Restates the interface name. |
+| `Students.java` | `findAll` description "by name" | keep | Ordering contract; `@return` removed. |
+| `Students.java` | `findById` summary and `@param` | remove | Restates the method name/parameter. |
+| `Students.java` | `findById` `@return` "empty when it does not exist" | keep | Empty `Optional` meaning. |
+| `Students.java` | `existsById` Javadoc (l.28-33) | remove | Restates the method name/boolean return. |
+| `StudentService.java` | Class Javadoc (l.9-11) | remove | Restates the class name. |
+| `StudentService.java` | `list` description "by name" | keep | Ordering contract; `@return` removed. |
+| `StudentSubmissions.java` | Class Javadoc (l.7-12) | keep | States the transcript port's scope (every school exercise plus one student's work). |
+| `StudentSubmissions.java` | `findByStudent` summary and `@param` | remove | Restates the method name/parameter. |
+| `StudentSubmissions.java` | `findByStudent` `@return` "one entry per exercise of the school" | keep, completed | Structural contract; add the verified ordering (`ORDER BY e.deadline`). |
+| `Submissions.java` | Class Javadoc summary (l.8-9) | remove | Restates the interface name. |
+| `Submissions.java` | Class Javadoc paragraph (l.11-12) | keep | States why the port is segregated (uniqueness and recording). |
+| `Submissions.java` | `existsFor` summary "already submitted an exercise" | keep | Uniqueness rule; `@param`/`@return` removed. |
+| `Submissions.java` | `insert` Javadoc "Records a submission and gives its identifier." | rename | Name `insert` is technical: rename to `recordSubmission`. Keep `content`/`repoUrl` meanings and `@return` identifier; remove trivial parameters. |
+| `Submissions.java` | `findById` summary and `@param` | remove | Restates the method name/parameter. |
+| `Submissions.java` | `findById` `@return` "empty when it does not exist" | keep | Empty `Optional` meaning. |
+| `SubmissionService.java` | Class Javadoc (l.23-29) | remove | Restates the class name and the method flows. |
+| `SubmissionService.java` | `submit` summary/`@param`/`@return` | remove | Restates the method name/parameters/return type. |
+| `SubmissionService.java` | `submit` `@throws` lines | keep | Failure conditions (invalid request, unknown exercise/student, duplicate, not started, expired). |
+| `SubmissionService.java` | `read` description "with the grade it has, if it has one" | keep | States that the grade may be absent; trivial `@param`/`@return` removed. |
+| `SubmissionService.java` | `read` `@throws SubmissionNotFoundException` | keep | Failure behavior. |
+| `SubmissionService.java` | `gradeOf` comment "`null` when the submission is not graded yet" | keep | Null meaning. |
+| `TranscriptService.java` | Class Javadoc (l.24-26) | remove | Restates the class name and the transcript completeness already stated on `build`. |
+| `TranscriptService.java` | `build` summary and `@param` | remove | Restates the method name/parameter. |
+| `TranscriptService.java` | `build` `@return` "one line per exercise of the school" | keep | Structural contract. |
+| `TranscriptService.java` | `build` `@throws StudentNotFoundException` | keep | Failure behavior. |
+
+### 14.5 `web` and `web.dto`
+
+| File | Comment / Javadoc | Verdict | Reason / action |
+| --- | --- | --- | --- |
+| `ApiExceptionHandler.java` | Class Javadoc (l.24-31) | keep | HTTP failure contract and security constraint (generic 500 without internal detail, logged with cause). |
+| `ExerciseController.java` | Class Javadoc (l.23-25) | remove | Restates the controller's routes/actors. |
+| `GradesExportController.java` | Class Javadoc (l.9-11) | remove | Restates the class name. |
+| `GradingController.java` | Class Javadoc (l.16-18) | remove | Restates the class name. |
+| `StudentController.java` | Class Javadoc (l.16-18) | remove | Restates the routes. |
+| `SubmissionController.java` | Class Javadoc (l.19-21) | remove | Restates the routes/actors. |
+| `ErrorResponse.java` | Class Javadoc summary (l.3-5) | remove | Restates the record name. |
+| `ErrorResponse.java` | `@param error` "the reason of the rejection, written for the user" | keep | Contract: the message is user-facing. |
+| `ExerciseCreatedResponse.java` | Class Javadoc (l.7-9) | remove | Restates the record name. |
+| `ExerciseRequest.java` | Class Javadoc summary (l.7-9) | remove | Restates the record name. |
+| `ExerciseRequest.java` | `@param title` mandatory, `@param description` | remove | Restates the Bean Validation annotation/component name. |
+| `ExerciseRequest.java` | `@param deadline` format AAAA-MM-JJ | remove | Restates the `@Pattern` annotation and its message. |
+| `ExerciseRequest.java` | `@param durationMinutes` "in minutes" and `@param maxPoints` "20 by default" | keep | Unit and service default not visible in the record. |
+| `ExerciseRequest.java` | `@param teacherId` "the teacher who owns the exercise" | keep | Domain ownership meaning. |
+| `ExerciseResponse.java` | Class Javadoc (l.7-9) | remove | Restates the record name. |
+| `ExerciseStartRequest.java` | Class Javadoc (l.5-7) | remove | Restates the record name. |
+| `ExerciseStartResponse.java` | Class Javadoc (l.7-9) | remove | Restates the record name. |
+| `GradeRequest.java` | Class Javadoc summary (l.5-7) | remove | Restates the record name. |
+| `GradeRequest.java` | `@param points` "on the scale of the exercise" and `@param feedback` "the comment of the teacher" | keep | Scale/meaning of the fields. |
+| `GradeResponse.java` | Class Javadoc (l.5-7) | remove | Restates the record name. |
+| `StudentSummary.java` | Class Javadoc summary (l.7-9) | remove | Restates the record name. |
+| `StudentSummary.java` | `@param id`, `reference`, `email`, `phone`, `cohort` | remove | Trivial restatement of component names. |
+| `StudentSummary.java` | `@param fullName` "published under the historical field name `full_name`" | keep | Reason for the preserved JSON name (`@JsonProperty`). |
+| `SubmissionDetails.java` | Class Javadoc summary (l.11-13) | remove | Restates the record name. |
+| `SubmissionDetails.java` | Class Javadoc paragraph (l.14) "fields of the grade are absent from the JSON when not graded yet" | keep | JSON contract (verified by `@JsonInclude(NON_NULL)` and `from` setting them null when `!review.isGraded()`). |
+| `SubmissionRequest.java` | Class Javadoc summary (l.5-7) | remove | Restates the record name. |
+| `SubmissionRequest.java` | `@param studentId` mandatory | remove | Already expressed by `@NotNull` and its message. |
+| `SubmissionRequest.java` | `@param content` "the code of the student" and `@param repoUrl` "the link to the repository" | keep | Clarifies ambiguous field names. |
+| `SubmissionResponse.java` | Class Javadoc (l.7-9) | remove | Restates the record name. |
+| `TranscriptLineResponse.java` | Class Javadoc summary (l.11-13) | remove | Restates the record name. |
+| `TranscriptLineResponse.java` | Class Javadoc paragraph (l.14) "fields that do not apply ... absent from the JSON, not null" | keep | JSON contract (verified with `@JsonInclude(NON_NULL)`). |
+| `TranscriptResponse.java` | Class Javadoc (l.8-10) | remove | Restates the record name. |
+
+### 14.6 Resources
+
+| File | Comment | Verdict | Reason / action |
+| --- | --- | --- | --- |
+| `application.properties` | l.8 "Flyway owns the schema and the demo data (src/main/resources/db/migration)." | keep | Reason/constraint: source of schema/data. |
+| `application.properties` | l.9 "Existing databases created before the migrations are baselined and keep their data." | keep | Explains `baseline-on-migrate=true`. |
+| `V2__seed_demo_data.sql` | `-- Teachers (ids 1 and 2)`, `-- Students (ids 1 to 6)`, `-- Exercises (ids 1 to 5)` | remove | Restate the table and ids in the rows immediately below. |
+| `V2__seed_demo_data.sql` | `-- Submissions: Bubble sort (deadline 10/11, max 20)`, `Stack and queue (deadline 14/11, max 10)`, `SQL queries with joins (deadline 17/11, max 40)` | keep | Add the exercise/deadline/scale context of each seed scenario. |
+| `V2__seed_demo_data.sql` | `-- Realign the sequences after inserting explicit ids` | keep | Why the sequence reset runs after explicit id inserts. |
+
+Files with no comments at all: `KilasyApplication.java` and `V1__create_schema.sql`.
