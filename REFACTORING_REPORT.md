@@ -547,3 +547,108 @@ annotations) and stay nested in their controllers; extracting each into a separa
 files without adding a responsibility. The business exceptions are in `domain`; the web package is
 the only technical package that imports them for translation. No file was misplaced, and no new
 package was created (the prompt forbids nearly empty folders). No move was made in this step.
+
+### 12.6 Flyway migrations
+
+The Flyway dependencies were already in the supplied `pom.xml` and were committed first (`76e5343`).
+The database initialization is now owned by Flyway alone:
+
+- `src/main/resources/schema.sql` was moved unchanged to
+  `src/main/resources/db/migration/V1__create_schema.sql`;
+- `src/main/resources/data.sql` was moved unchanged to
+  `src/main/resources/db/migration/V2__seed_demo_data.sql` (the seed script is idempotent and resets
+  the sequences after its explicit identifiers);
+- `spring.sql.init.mode` and `spring.sql.init.encoding` were removed from
+  `application.properties`. Spring Boot's Flyway starter runs the migrations on the application's
+  `DataSource` before the application serves requests;
+- `spring.flyway.baseline-on-migrate=true` was added so a database created before this campaign
+  (schema and data already present, no `flyway_schema_history`) is baselined at version 1 and only
+  runs the idempotent V2 seed instead of failing on a non-empty schema.
+
+Real startup log against the fresh Testcontainers PostgreSQL 17:
+
+```
+Migrating schema "public" to version "1 - create schema"
+Migrating schema "public" to version "2 - seed demo data"
+Successfully applied 2 migrations to schema "public", now at version v2
+```
+
+The 53 integration tests pass on that migrated schema and seed data (151 tests total in the final
+run). No dedicated migration test class was added: every integration test context starts a fresh
+PostgreSQL container through Flyway, so a missing or broken migration fails the suite immediately.
+**Not verified automatically:** the upgrade path of a pre-Flyway non-empty database; the baseline
+option exists for it and V1 is unchanged from the old `schema.sql`, but no test starts a database
+pre-populated by the old scripts.
+
+### 12.7 Final verification and summary
+
+Final command run on `2026-12-16` on branch `refactor/clean-code-and-design` (HEAD `ceae22a` plus
+this report/checklist update):
+
+```
+mvn -B clean verify
+```
+
+Real result:
+
+```
+[INFO] Tests run: 151, Failures: 0, Errors: 0, Skipped: 0
+[INFO] All coverage checks have been met.
+[INFO] BUILD SUCCESS
+```
+
+- 151 tests: 53 integration against PostgreSQL 17 (same count as before; they now run on the
+  Flyway-managed schema), 98 unit tests without database or mail server;
+- 24 tests added in this campaign: 1 in `DomainExceptionTest`, 14 in `ApiExceptionHandlerTest`,
+  9 in `RequestValidationTest`;
+- JaCoCo line coverage 554/563 = 98,4 % (gate 70 % met); branch coverage 138/164 = 84,1 %,
+  not enforced by the gate;
+- the 127 tests that existed before the campaign are all still present and green.
+
+Commits of the campaign:
+
+| Commit | Change |
+| --- | --- |
+| `76e5343` | `build: add validation, Flyway and Lombok dependencies` |
+| `82ecc98` | `docs: inventory error production and translation` (Step 1) |
+| `7fef4a5` | `test(errors): lock explicit domain exception messages` (Step 2) |
+| `b182da5` | `feat(errors): add catch-all translation in the web advice` (Step 3) |
+| `44646c7` | `feat(validation): validate request bodies at the web boundary` (Step 4) |
+| `765d93e` | `docs(structure): record the package layout review` (Step 5) |
+| `ceae22a` | `build(db): manage schema and demo data with Flyway` |
+
+#### Behavior changes
+
+1. **Unexpected failures (Step 3):** a technical failure that is not a business exception now gets
+   `500` with `{"error": "Erreur interne du serveur"}` instead of Spring Boot's default `/error`
+   body. The cause is logged with its stack trace; no internal detail is returned. This is the
+   deliberate change requested by the prompt.
+2. **Boundary validation (Step 4):** malformed request fields (blank title, malformed deadline
+   syntax, non-positive duration or scale, missing `studentId`, missing `points`) are rejected by
+   Bean Validation before the service is called. The status and messages are the existing ones;
+   the services keep their checks as authoritative business rules.
+3. **Database initialization (Flyway):** `spring.sql.init` was replaced by Flyway migrations. A
+   fresh database receives the same schema and demo data as before; a pre-Flyway database is
+   baselined and keeps its data.
+
+No route, success JSON, error JSON shape or intended HTTP status was changed.
+
+#### Decisions and what was deliberately not added
+
+- **No new exception class or hierarchy:** the nine existing domain exceptions already covered
+  every expected business failure and adding one class per message would have been abstraction
+  without a new behavior.
+- **No per-technical-exception handlers:** `DataAccessException` and other unexpected failures go
+  through the single logged catch-all instead of exposing database details or multiplying mappings.
+- **No DTO annotations for business rules:** the points range (depends on the exercise scale), the
+  future deadline, the "deadline or duration" rule, the "code or GitHub link" rule and the GitHub
+  prefix stay in the services.
+- **No move of request records:** they stay nested in their controllers; no new package was created.
+- **Lombok limited to `@Slf4j` in `ApiExceptionHandler`:** it removes logger boilerplate without
+  touching domain records, DTOs or constructor injection.
+- **No legacy-database upgrade test:** the baseline path is configured and documented but not
+  covered by an automated test, as stated above.
+- **No separate seed profile:** the demo seed remains part of database initialization as it was
+  with `data.sql`, to keep the demo and test behavior identical.
+
+Nothing was pushed; the branch `refactor/clean-code-and-design` exists only locally.

@@ -177,33 +177,41 @@ Before considering a change complete:
 - [x] **Naming:** is every identifier understandable without reading its implementation? — Yes: the cryptic
   names (`n`, `e`, `max`, `raw`) are gone, the domain names say what they hold (`Grade`, `FixedDeadline`,
   `SubmissionWithExercise`), and the magic numbers that carry a domain meaning are named (`GRADE_SCALE`,
-  `PENALTY_PER_DAY`, `MAX_PENALTY_DAYS`, `DEFAULT_MAX_POINTS`, `DEFAULT_TEACHER_ID`).
+  `PENALTY_PER_DAY`, `MAX_PENALTY_DAYS`, `DEFAULT_MAX_POINTS`, `DEFAULT_TEACHER_ID`). The new error handling
+  uses intent-revealing names too (`onInvalidBody`, `onUnexpectedFailure`, `ExerciseRequest`,
+  `MethodArgumentNotValidException`).
 - [x] **Functions:** does each do one thing at one level of abstraction? — Yes: the 65-line grading method was
-  split into focused steps, and each service now has one public operation per actor and private helpers at
-  one level (`computeGrade`, `gradeOf`, `checkCountdown`, `parseDeadline`).
+  split into focused steps, each service has one public operation per actor and private helpers at one level
+  (`computeGrade`, `gradeOf`, `checkCountdown`, `parseDeadline`), and each advice handler only maps one failure
+  to its HTTP answer.
 - [x] **Side effects:** does each function name announce everything it changes? — Mostly yes: `saveGrade`,
-  `recordStart` and `gradePublished` announce their writes and their external calls, and the
-  `System.out.println` are gone (SLF4J now). Two deliberate exceptions: `GradingService.grade` is the
-  business operation "grade a submission" (it saves and notifies, as its javadoc says), and
-  `EmailGradeNotifier.gradePublished` owns the transport of its own channel.
+  `recordStart` and `gradePublished` announce their writes and their external calls, and the `System.out.println`
+  are gone (SLF4J now). Two deliberate exceptions: `GradingService.grade` is the business operation "grade a
+  submission" (it saves and notifies, as its javadoc says), and `EmailGradeNotifier.gradePublished` owns the
+  transport of its own channel. The catch-all handler logs before returning its generic error, as its class
+  documentation states.
 - [x] **Immutability and types:** is mutation controlled, and are known shapes typed explicitly? — Yes: the
   domain and the HTTP bodies are records, the fields are `final`, and no `Map<String, Object>` nor unchecked
-  cast remains in the production code.
-- [x] **Errors:** can any failure pass unnoticed or be misdescribed? — Yes for the expected failures: specific
-  exceptions, `Optional` for the absence of a value, precise messages, and a notification failure that no
-  longer fails a grading. **Not verified:** the technical failures (database down) are not covered by a test;
-  they are left to the default handling of Spring.
-- [x] **Duplication:** is each business rule implemented in exactly one place? — Yes: the grade in `Grades`,
-  the lateness rule in `FixedDeadline`, the SQL and the column names in the `persistence` package. The
-  average of the transcript keeps its own two-decimal rule on purpose: an average is not a grade.
+  cast remains in the production code. The request records use Jakarta annotations for shape validation only.
+- [x] **Errors:** can any failure pass unnoticed or be misdescribed? — Yes: expected business failures are
+  explicit `domain` exceptions with truthful, non-leaking messages, `ApiExceptionHandler` is the single
+  translation point, and unexpected failures are logged with their cause and answered with a generic `500`
+  message. Both the mappings and the catch-all are tested without a database. **Not verified:** a real
+  database outage is not exercised end to end; the catch-all is tested directly and through MockMvc.
+- [x] **Duplication:** is each business rule implemented in exactly one place? — Yes: business rules stay in
+  `domain`/`service` (the grade in `Grades`, the lateness rule in `FixedDeadline`, the contextual request rules
+  in the services), while the DTO annotations only reject malformed input at the boundary. Error translation
+  exists once in `ApiExceptionHandler`; the SQL and column names live only in `persistence`.
 
 **Design level**
 - [x] **Cohesion:** does each class have one reason to change, from one actor? — Yes: one actor per service
   (teachers grade, students submit, the registrar exports, the school lists the students), the HTTP layer only
-  translates, the notification content belongs to the notification package.
+  translates and validates shape, the notification content belongs to the notification package, and
+  `ApiExceptionHandler` owns every error response.
 - [x] **Coupling:** how many other classes must change if this one changes? — The web layer depends on the
-  services only, the services on the ports only: changing the schema touches `persistence` only, changing the
-  JSON touches `web` only, changing a rule touches `domain` only.
+  services and on the domain exceptions, the services on the ports and domain only: changing the schema
+  touches `persistence` and the Flyway migrations, changing JSON touches `web`, changing a business rule
+  touches `domain`/`service`.
 - [x] **Demeter:** does any method traverse the internals of other objects? — No: the chains through business
   objects were removed (the intermediate objects are named); only chains over plain immutable data remain
   (`BigDecimal.toPlainString()`, streams), which the law allows.
@@ -212,33 +220,39 @@ Before considering a change complete:
   that a second channel is notified without any change in the service. Not opened for the axes that have not
   occurred yet (no pluggable storage, no pluggable file format).
 - [x] **Liskov:** can every subtype replace its parent without surprise? — Yes: the only inheritance left is
-  the exceptions (on `RuntimeException`) and the test base class; no throwing or empty override, no `instanceof`
-  check, no stricter precondition.
+  the domain exceptions (on `RuntimeException`) and the test base class; no throwing or empty override, no
+  `instanceof` check, no stricter precondition. No new exception hierarchy was added.
 - [x] **Interfaces:** does any client depend on methods it does not use? — Yes: `StudentSubmissions` (report),
   `ExportedGrades` (export), `GradeableSubmissions` (grading), `Submissions` (submission), `Exercises` and
   `Students`. **Not done on purpose:** the student and exercise repositories were not split further (same
   aggregate, same reason to change); see `REFACTORING_REPORT.md` §7.
-- [x] **Dependencies:** do business rules depend on technical details? — No: the business layer defines the
-  abstractions in its own vocabulary (`GradeNotifier`, `GradeableSubmissions`, `StudentSubmissions`, …) and no
-  service imports `JdbcTemplate` or `JavaMailSender`.
-- [x] **Proportion:** does each abstraction serve a real need, not an imagined one? — Yes: every interface has an
-  observed need (two implementations, a segregation need or a testing need), and no `XxxImpl` class exists. The
-  check is detailed in `REFACTORING_REPORT.md` §8. **Noted:** `TimeLimit` has no production use yet; it is kept
-  because `PROMPT.md` asks for it as a pure, fully tested demonstration of the extension point.
+- [x] **Dependencies:** do business rules depend on technical details? — No: `domain` imports no Spring, web,
+  persistence or notification class; services define their ports in their own vocabulary, and persistence and
+  notification implement them. The web layer imports domain exceptions only to translate them, as allowed by
+  `PROMPT.md`.
+- [x] **Proportion:** does each abstraction serve a real need, not an imagined one? — Yes: every interface has
+  an observed need (two implementations, a segregation need or a testing need), and no `XxxImpl` class exists.
+  No new abstraction was added for this campaign: the existing nine exceptions and single advice were enough.
+  **Noted:** `TimeLimit` has no production use yet; it is kept as a pure, fully tested demonstration.
 
 **Delivery**
-- [x] **Tests:** is changed behavior covered, including edge cases? — Yes: 127 tests (53 integration against a
-  real PostgreSQL, 74 unit without database nor mail server); each of the three deliberate fixes has a test, and
-  the boundaries (27.5/40, penalty cap, invalid scale, duplicate, countdown) are covered. **Not verified:** the
-  branch coverage, the JaCoCo gate checks the lines only.
-- [x] **Scope:** are there unrelated changes or unnecessary complexity? — Yes: one principle per commit, no new
-  dependency, no unrelated reformatting, the public contract frozen. The only additions beyond the strict need
-  are the in-memory test doubles of the storage and of the notification.
-- [x] **Verification:** were checks actually run, and are limitations reported honestly? — Yes: `mvn -B clean
-  verify` was run before every commit and at the end (BUILD SUCCESS, 127 tests, coverage gate met). The
-  limitations are listed in `REFACTORING_REPORT.md` §10 (no authentication, the clock is not injected,
-  `TimeLimit` is not wired into the API, no pagination, no branch-coverage gate).
+- [x] **Tests:** is changed behavior covered, including edge cases? — Yes: 151 tests (53 integration against a
+  real PostgreSQL 17, 98 unit without database or mail server), including 24 tests added for the error and
+  validation campaign (all advice mappings, catch-all logging/generic body, DTO boundary validation, business
+  rules staying in services) and Flyway applying both migrations on the fresh test database. **Not verified:**
+  the branch coverage (84,1 %), the JaCoCo gate checks lines only; the legacy pre-Flyway baseline upgrade path
+  has no automated test.
+- [x] **Scope:** are there unrelated changes or unnecessary complexity? — Yes: one numbered step per commit,
+  no unrelated reformatting, the public API contract frozen. The only dependencies added (validation, Flyway
+  PostgreSQL driver, Lombok) were supplied in the working tree and are used for boundary validation, schema
+  migrations and `@Slf4j` in the advice respectively; Lombok is not used on domain objects, records or DTOs.
+- [x] **Verification:** were checks actually run, and are limitations reported honestly? — Yes: targeted test
+  runs followed the earlier steps, `mvn -B clean verify` was run after Step 4 and again at the end after Flyway
+  (BUILD SUCCESS, 151 tests, 0 failures, 0 errors, 0 skipped, coverage gate met). Limitations are reported in
+  `REFACTORING_REPORT.md` §12.7 and §10 (no authentication, clock not injected, `TimeLimit` not wired into the
+  API, no pagination, no branch-coverage gate, no legacy-database upgrade test).
 
-*Checklists filled in on 2026-12-15, at the end of the Kilasy refactoring (`REFACTORING_REPORT.md`).*
+*Checklists filled in on 2026-12-16, at the end of the error handling and validation campaign
+(`REFACTORING_REPORT.md` Part B), updating the 2026-12-15 checklists.*
 
 Apply these principles with engineering judgment. They exist to reduce the cost and risk of future change, not to impose rigid rules regardless of context.
