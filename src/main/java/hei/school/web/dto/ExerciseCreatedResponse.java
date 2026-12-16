@@ -4,9 +4,6 @@ import java.time.LocalDate;
 
 import hei.school.domain.Exercise;
 
-/**
- * The body returned by the creation of an exercise.
- */
 public record ExerciseCreatedResponse(
         Long id,
         String title,

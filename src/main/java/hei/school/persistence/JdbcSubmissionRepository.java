@@ -51,9 +51,6 @@ public class JdbcSubmissionRepository implements GradeableSubmissions, Submissio
     }
 
     /**
-     * Reads the submission a teacher has to grade, with its exercise and its student.
-     *
-     * @param submissionId the submission to read
      * @return the submission, empty when it does not exist
      */
     @Override
@@ -68,9 +65,6 @@ public class JdbcSubmissionRepository implements GradeableSubmissions, Submissio
     }
 
     /**
-     * Reads a submission with its exercise.
-     *
-     * @param submissionId the submission to read
      * @return the submission, empty when it does not exist
      */
     @Override
@@ -83,10 +77,6 @@ public class JdbcSubmissionRepository implements GradeableSubmissions, Submissio
 
     /**
      * Tells whether a student already submitted an exercise.
-     *
-     * @param exerciseId the exercise
-     * @param studentId the student
-     * @return {@code true} when the student already submitted this exercise
      */
     @Override
     public boolean existsFor(long exerciseId, long studentId) {
@@ -96,13 +86,6 @@ public class JdbcSubmissionRepository implements GradeableSubmissions, Submissio
         return submissions != null && submissions > 0;
     }
 
-    /**
-     * Saves the points and the comment of the teacher on a submission.
-     *
-     * @param submissionId the graded submission
-     * @param points the points given by the teacher
-     * @param feedback the comment of the teacher
-     */
     @Override
     public void saveGrade(long submissionId, BigDecimal points, String feedback) {
         jdbcTemplate.update("UPDATE submission SET raw_points = ?, feedback = ?, graded_at = now() WHERE id = ?",
@@ -112,11 +95,6 @@ public class JdbcSubmissionRepository implements GradeableSubmissions, Submissio
     /**
      * Records a submission and gives its identifier.
      *
-     * @param exerciseId the exercise the student submits
-     * @param studentId the student who submits
-     * @param content the code of the student
-     * @param repoUrl the link to the repository of the student
-     * @param submittedAt the moment of the submission
      * @return the identifier of the recorded submission
      */
     @Override

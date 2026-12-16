@@ -33,7 +33,6 @@ public record FixedDeadline(LocalDate deadline) implements SubmissionWindow {
      * Gives the share of the grade lost by a late submission: 10 % per started day of delay,
      * 50 % at most.
      *
-     * @param submittedAt the moment of the submission
      * @return the penalty rate, between 0 and 0.5
      */
     public BigDecimal penaltyRate(LocalDateTime submittedAt) {

@@ -4,9 +4,6 @@ import java.time.LocalDateTime;
 
 import hei.school.domain.SubmissionReceipt;
 
-/**
- * The body returned by the submission of an exercise.
- */
 public record SubmissionResponse(Long id, LocalDateTime submittedAt, boolean late, String message) {
 
     public static SubmissionResponse from(SubmissionReceipt receipt) {

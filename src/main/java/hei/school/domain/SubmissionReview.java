@@ -7,8 +7,6 @@ import java.math.BigDecimal;
  *
  * <p>This is what the teacher needs to read a submission before grading it.
  *
- * @param submission the work of the student
- * @param exercise the exercise the work answers
  * @param gradeOutOf20 the grade of the work, {@code null} when it is not graded yet
  * @param late whether the submission was sent after the deadline
  */

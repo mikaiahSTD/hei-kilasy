@@ -10,11 +10,5 @@ import java.time.LocalDateTime;
  */
 public interface SubmissionWindow {
 
-    /**
-     * Tells whether a submission sent at this moment is out of the window.
-     *
-     * @param submittedAt the moment of the submission
-     * @return {@code true} when the submission is late
-     */
     boolean isLate(LocalDateTime submittedAt);
 }

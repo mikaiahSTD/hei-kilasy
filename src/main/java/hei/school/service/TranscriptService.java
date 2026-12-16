@@ -21,9 +21,6 @@ import hei.school.domain.TranscriptEntry;
 
 import org.springframework.stereotype.Service;
 
-/**
- * The transcript of a student: what the student did with every exercise of the school.
- */
 @Service
 public class TranscriptService {
 
@@ -38,9 +35,6 @@ public class TranscriptService {
     }
 
     /**
-     * Builds the transcript of a student.
-     *
-     * @param studentId the student whose transcript is built
      * @return the transcript, with one line per exercise of the school
      * @throws StudentNotFoundException when the student does not exist
      */

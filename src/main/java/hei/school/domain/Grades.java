@@ -29,7 +29,6 @@ public final class Grades {
      *
      * @param rawPoints the points given by the teacher, on the scale of the exercise
      * @param maxPoints the scale of the exercise, strictly positive
-     * @return the grade out of 20
      * @throws IllegalArgumentException if the scale is not strictly positive or the points are negative
      */
     public static BigDecimal gradeOutOf20(BigDecimal rawPoints, BigDecimal maxPoints) {

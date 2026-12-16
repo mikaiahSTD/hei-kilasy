@@ -37,8 +37,6 @@ public class JdbcStudentRepository implements Students {
 
     /**
      * Lists the students of the school, by name.
-     *
-     * @return the students
      */
     @Override
     public List<Student> findAll() {
@@ -46,9 +44,6 @@ public class JdbcStudentRepository implements Students {
     }
 
     /**
-     * Reads a student.
-     *
-     * @param studentId the student to read
      * @return the student, empty when it does not exist
      */
     @Override
@@ -58,12 +53,6 @@ public class JdbcStudentRepository implements Students {
         return students.stream().findFirst();
     }
 
-    /**
-     * Tells whether a student exists.
-     *
-     * @param studentId the student to look for
-     * @return {@code true} when the student exists
-     */
     @Override
     public boolean existsById(long studentId) {
         Integer students = jdbcTemplate.queryForObject(

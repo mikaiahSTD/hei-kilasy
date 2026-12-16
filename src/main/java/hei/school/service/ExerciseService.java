@@ -16,12 +16,6 @@ import hei.school.domain.StudentNotFoundException;
 
 import org.springframework.stereotype.Service;
 
-/**
- * The exercise rules of the school.
- *
- * <p>A teacher publishes the exercises and a student starts the timed ones. The countdown of a
- * timed exercise is kept by the service: starting it twice keeps the first start.
- */
 @Service
 public class ExerciseService {
 
@@ -38,18 +32,12 @@ public class ExerciseService {
 
     /**
      * Lists the exercises of the school, the closest deadline first.
-     *
-     * @return the exercises
      */
     public List<Exercise> list() {
         return exerciseRepository.findAll();
     }
 
     /**
-     * Reads an exercise.
-     *
-     * @param exerciseId the exercise to read
-     * @return the exercise
      * @throws ExerciseNotFoundException when the exercise does not exist
      */
     public Exercise read(long exerciseId) {
@@ -58,15 +46,10 @@ public class ExerciseService {
     }
 
     /**
-     * Publishes an exercise.
-     *
      * @param title the title of the exercise, mandatory
-     * @param description the description of the exercise
      * @param deadline the deadline, written as AAAA-MM-JJ
      * @param durationMinutes the duration of a timed exercise, in minutes
      * @param maxPoints the scale of the exercise, 20 by default
-     * @param teacherId the teacher who owns the exercise
-     * @return the published exercise
      * @throws InvalidRequestException when the exercise is not complete or not valid
      */
     public Exercise create(String title, String description, String deadline, Integer durationMinutes,
@@ -95,13 +78,8 @@ public class ExerciseService {
     }
 
     /**
-     * Starts a timed exercise for a student.
+     * Starting an exercise that is already started keeps the first start.
      *
-     * <p>Starting an exercise that is already started keeps the first start.
-     *
-     * @param exerciseId the timed exercise
-     * @param studentId the student who starts it
-     * @return the countdown of the exercise
      * @throws InvalidRequestException when the request does not carry a student
      * @throws ExerciseNotFoundException when the exercise does not exist
      * @throws ExerciseNotTimedException when the exercise has no countdown

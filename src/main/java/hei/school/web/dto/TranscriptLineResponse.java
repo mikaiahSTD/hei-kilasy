@@ -9,9 +9,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import hei.school.domain.TranscriptEntry;
 
 /**
- * One line of the transcript: an exercise and what the student did with it.
- *
- * <p>The fields that do not apply to the line are absent from the JSON, not null.
+ * The fields that do not apply to the line are absent from the JSON, not null.
  */
 public record TranscriptLineResponse(
         String exercise,

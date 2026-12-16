@@ -20,12 +20,6 @@ public class SmsGradeNotifier implements GradeNotifier {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SmsGradeNotifier.class);
 
-    /**
-     * Writes the grade of an exercise as an SMS for the student.
-     *
-     * @param student the student to notify
-     * @param grade the published grade
-     */
     @Override
     public void gradePublished(Student student, Grade grade) {
         LOGGER.info("[SMS] {} : Votre note pour « {} » est disponible : {}/20.",

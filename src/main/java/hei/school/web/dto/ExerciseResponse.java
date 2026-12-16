@@ -4,9 +4,6 @@ import java.time.LocalDate;
 
 import hei.school.domain.Exercise;
 
-/**
- * The body of an exercise, as the API publishes it.
- */
 public record ExerciseResponse(
         Long id,
         Long teacherId,

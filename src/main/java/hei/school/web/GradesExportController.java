@@ -6,9 +6,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The HTTP side of the grades export of the registrar's office.
- */
 @RestController
 public class GradesExportController {
 

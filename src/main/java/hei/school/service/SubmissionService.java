@@ -20,13 +20,6 @@ import hei.school.domain.SubmissionWithExercise;
 
 import org.springframework.stereotype.Service;
 
-/**
- * The submission rules of the students.
- *
- * <p>Submitting means: check the request, check that the student may submit, record the
- * submission and say whether it is late. Reading a submission means: give the teacher the work of
- * the student with its grade.
- */
 @Service
 public class SubmissionService {
 
@@ -44,13 +37,6 @@ public class SubmissionService {
     }
 
     /**
-     * Records the submission of a student on an exercise.
-     *
-     * @param exerciseId the exercise the student submits
-     * @param studentId the student who submits
-     * @param content the code of the student
-     * @param repoUrl the link to the repository of the student
-     * @return the receipt of the submission
      * @throws InvalidRequestException when the request does not carry a student, a code or a link
      * @throws ExerciseNotFoundException when the exercise does not exist
      * @throws StudentNotFoundException when the student does not exist
@@ -89,8 +75,6 @@ public class SubmissionService {
     /**
      * Reads a submission with the grade it has, if it has one.
      *
-     * @param submissionId the submission to read
-     * @return the submission, its exercise and its grade
      * @throws SubmissionNotFoundException when the submission does not exist
      */
     public SubmissionReview read(long submissionId) {

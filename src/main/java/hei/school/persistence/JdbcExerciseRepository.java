@@ -47,8 +47,6 @@ public class JdbcExerciseRepository implements Exercises {
 
     /**
      * Lists the exercises of the school, the closest deadline first.
-     *
-     * @return the exercises
      */
     @Override
     public List<Exercise> findAll() {
@@ -56,9 +54,6 @@ public class JdbcExerciseRepository implements Exercises {
     }
 
     /**
-     * Reads an exercise.
-     *
-     * @param exerciseId the exercise to read
      * @return the exercise, empty when it does not exist
      */
     @Override
@@ -71,11 +66,6 @@ public class JdbcExerciseRepository implements Exercises {
     /**
      * Publishes an exercise and gives its identifier.
      *
-     * @param teacherId the teacher who owns the exercise
-     * @param title the title of the exercise
-     * @param description the description of the exercise
-     * @param maxPoints the scale of the exercise
-     * @param deadline the deadline of the exercise
      * @param durationMinutes the duration of a timed exercise, in minutes
      * @return the identifier of the published exercise
      */
@@ -94,10 +84,6 @@ public class JdbcExerciseRepository implements Exercises {
     }
 
     /**
-     * Reads the moment a student started a timed exercise.
-     *
-     * @param exerciseId the exercise
-     * @param studentId the student
      * @return the moment of the start, empty when the student did not start the exercise
      */
     @Override
@@ -108,13 +94,6 @@ public class JdbcExerciseRepository implements Exercises {
         return starts.stream().findFirst();
     }
 
-    /**
-     * Records the moment a student starts a timed exercise.
-     *
-     * @param exerciseId the exercise
-     * @param studentId the student
-     * @param startedAt the moment of the start
-     */
     @Override
     public void recordStart(long exerciseId, long studentId, LocalDateTime startedAt) {
         jdbcTemplate.update("INSERT INTO exercise_start (exercise_id, student_id, started_at) VALUES (?, ?, ?)",

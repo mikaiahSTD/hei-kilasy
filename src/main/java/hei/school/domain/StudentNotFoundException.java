@@ -1,8 +1,5 @@
 package hei.school.domain;
 
-/**
- * The student does not exist.
- */
 public class StudentNotFoundException extends RuntimeException {
 
     private final long studentId;

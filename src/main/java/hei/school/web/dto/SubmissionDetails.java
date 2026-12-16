@@ -9,9 +9,7 @@ import hei.school.domain.Submission;
 import hei.school.domain.SubmissionReview;
 
 /**
- * The body returned by the reading of a submission.
- *
- * <p>The fields of the grade are absent from the JSON when the submission is not graded yet.
+ * The fields of the grade are absent from the JSON when the submission is not graded yet.
  */
 public record SubmissionDetails(
         Long id,

@@ -11,7 +11,6 @@ import java.time.LocalDateTime;
  * exercise can be composed of another rule than the fixed deadline, without changing the code
  * that uses the windows.
  *
- * @param startedAt the moment the student started the exercise
  * @param limit the duration of the exercise
  */
 public record TimeLimit(LocalDateTime startedAt, Duration limit) implements SubmissionWindow {
@@ -30,11 +29,6 @@ public record TimeLimit(LocalDateTime startedAt, Duration limit) implements Subm
         return submittedAt.isAfter(startedAt.plus(limit));
     }
 
-    /**
-     * The moment the student must have finished.
-     *
-     * @return the end of the window
-     */
     public LocalDateTime endsAt() {
         return startedAt.plus(limit);
     }

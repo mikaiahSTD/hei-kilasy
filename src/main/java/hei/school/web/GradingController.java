@@ -13,9 +13,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The HTTP side of the grading: a teacher gives the points of a submission.
- */
 @RestController
 public class GradingController {
 

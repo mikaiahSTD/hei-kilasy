@@ -2,9 +2,6 @@ package hei.school.web.dto;
 
 import hei.school.domain.Grade;
 
-/**
- * The body returned by the grading of a submission.
- */
 public record GradeResponse(
         long id,
         double rawPoints,

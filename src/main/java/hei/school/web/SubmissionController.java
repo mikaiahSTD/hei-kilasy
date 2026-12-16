@@ -16,9 +16,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The HTTP side of the submissions: a student submits, a teacher reads the work.
- */
 @RestController
 public class SubmissionController {
 

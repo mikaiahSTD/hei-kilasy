@@ -35,11 +35,6 @@ public class JdbcGradesExportRepository implements ExportedGrades {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    /**
-     * Lists the submissions of the students with their exercise, for the registrar's export.
-     *
-     * @return the submissions to export
-     */
     @Override
     public List<ExportedGrade> findAll() {
         return jdbcTemplate.query(FIND_EXPORTED_GRADES, (resultSet, rowNumber) -> {

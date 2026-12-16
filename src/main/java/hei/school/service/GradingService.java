@@ -17,13 +17,6 @@ import hei.school.domain.SubmissionToGrade;
 
 import org.springframework.stereotype.Service;
 
-/**
- * The grading rules of the teachers.
- *
- * <p>Grading a submission means: read it, check the points, compute the grade out of 20, save it
- * and notify the student. The notification never fails the grading: the grade is already saved
- * when the student is notified.
- */
 @Service
 public class GradingService {
 
@@ -36,12 +29,9 @@ public class GradingService {
     }
 
     /**
-     * Grades a submission and notifies the student.
+     * Computes the grade of a submission, saves it, then notifies the student.
      *
-     * @param submissionId the submission to grade
      * @param points the points given by the teacher, on the scale of the exercise
-     * @param feedback the comment of the teacher
-     * @return the published grade
      * @throws SubmissionNotFoundException when the submission does not exist
      * @throws InvalidGradeException when the points are outside the scale of the exercise
      */

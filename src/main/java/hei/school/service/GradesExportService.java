@@ -29,11 +29,6 @@ public class GradesExportService {
         this.gradesExportRepository = gradesExportRepository;
     }
 
-    /**
-     * Builds the grades file of the registrar's office.
-     *
-     * @return the content of the CSV file
-     */
     public String exportAsCsv() {
         List<ExportedGrade> exportedGrades = gradesExportRepository.findAll();
 
@@ -57,7 +52,7 @@ public class GradesExportService {
                 + noteOf(exportedGrade, window);
     }
 
-    /** The grade of the submission, empty when it is not graded yet. */
+    /** The grade of the submission formatted for the CSV, empty when it is not graded yet. */
     private String noteOf(ExportedGrade exportedGrade, FixedDeadline window) {
         if (exportedGrade.rawPoints() == null) {
             return "";
@@ -69,8 +64,8 @@ public class GradesExportService {
     }
 
     /**
-     * Writes a moment the way the registrar's file has always written it: the date and the time
-     * of the database, with the fraction of a second when there is one.
+     * Writes a moment the way the registrar's file has always written it: the date and the time,
+     * then a dot and the fractional seconds trimmed of trailing zeros (at least {@code 0}).
      */
     private String formatSubmittedAt(LocalDateTime submittedAt) {
         String fraction = String.format(Locale.ROOT, "%09d", submittedAt.getNano()).replaceAll("0+$", "");

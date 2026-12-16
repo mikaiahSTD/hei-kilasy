@@ -5,9 +5,6 @@ import java.util.List;
 
 import hei.school.domain.Transcript;
 
-/**
- * The transcript of a student, as the API publishes it.
- */
 public record TranscriptResponse(
         String reference,
         String student,

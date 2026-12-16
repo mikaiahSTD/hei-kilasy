@@ -32,12 +32,6 @@ public class EmailGradeNotifier implements GradeNotifier {
         this.mailSender = mailSender;
     }
 
-    /**
-     * Sends the grade of an exercise to the student.
-     *
-     * @param student the student to notify
-     * @param grade the published grade
-     */
     @Override
     public void gradePublished(Student student, Grade grade) {
         SimpleMailMessage message = new SimpleMailMessage();

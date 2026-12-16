@@ -38,10 +38,7 @@ public class JdbcTranscriptRepository implements StudentSubmissions {
     }
 
     /**
-     * Lists the exercises of the school with what the student did with them.
-     *
-     * @param studentId the student whose exercises are listed
-     * @return one entry per exercise of the school
+     * @return one entry per exercise of the school, ordered by deadline
      */
     @Override
     public List<StudentExercise> findByStudent(long studentId) {

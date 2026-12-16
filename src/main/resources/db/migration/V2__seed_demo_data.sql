@@ -1,8 +1,6 @@
--- Teachers (ids 1 and 2)
 INSERT INTO teacher (id, reference, full_name, email) VALUES (1, 'TCR001', 'Marie', 'marie@kilasy.test') ON CONFLICT (id) DO NOTHING;
 INSERT INTO teacher (id, reference, full_name, email) VALUES (2, 'TCR002', 'Paul', 'paul@kilasy.test') ON CONFLICT (id) DO NOTHING;
 
--- Students (ids 1 to 6)
 INSERT INTO student (id, reference, full_name, email, phone, cohort) VALUES (1, 'STD24001', 'Alice', 'alice@etu.kilasy.test', '+261 34 00 000 01', 'L3-A') ON CONFLICT (id) DO NOTHING;
 INSERT INTO student (id, reference, full_name, email, phone, cohort) VALUES (2, 'STD24002', 'Bob', 'bob@etu.kilasy.test', '+261 34 00 000 02', 'L3-A') ON CONFLICT (id) DO NOTHING;
 INSERT INTO student (id, reference, full_name, email, phone, cohort) VALUES (3, 'STD24003', 'Clara', 'clara@etu.kilasy.test', '+261 34 00 000 03', 'L3-A') ON CONFLICT (id) DO NOTHING;
@@ -10,7 +8,6 @@ INSERT INTO student (id, reference, full_name, email, phone, cohort) VALUES (4, 
 INSERT INTO student (id, reference, full_name, email, phone, cohort) VALUES (5, 'STD24005', 'Emma', 'emma@etu.kilasy.test', '+261 34 00 000 05', 'L3-B') ON CONFLICT (id) DO NOTHING;
 INSERT INTO student (id, reference, full_name, email, phone, cohort) VALUES (6, 'STD24006', 'Felix', 'felix@etu.kilasy.test', '+261 34 00 000 06', 'L3-B') ON CONFLICT (id) DO NOTHING;
 
--- Exercises (ids 1 to 5)
 INSERT INTO exercise (id, teacher_id, title, description, max_points, deadline) VALUES (1, 1, 'Tri à bulles', 'Implémenter le tri à bulles sur un tableau d''entiers, puis mesurer le nombre d''échanges.', 20, '2026-11-10') ON CONFLICT (id) DO NOTHING;
 INSERT INTO exercise (id, teacher_id, title, description, max_points, deadline) VALUES (2, 1, 'Pile et file', 'Implémenter une pile et une file à partir d''une liste chaînée.', 10, '2026-11-14') ON CONFLICT (id) DO NOTHING;
 INSERT INTO exercise (id, teacher_id, title, description, max_points, deadline) VALUES (3, 2, 'Requêtes SQL avec jointures', 'Écrire les douze requêtes demandées sur la base des bibliothèques municipales.', 40, '2026-11-17') ON CONFLICT (id) DO NOTHING;

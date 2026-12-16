@@ -1,8 +1,5 @@
 package hei.school.domain;
 
-/**
- * The exercise does not exist.
- */
 public class ExerciseNotFoundException extends RuntimeException {
 
     private final long exerciseId;

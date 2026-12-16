@@ -11,11 +11,5 @@ import hei.school.domain.Student;
  */
 public interface GradeNotifier {
 
-    /**
-     * Tells the student that a grade has been published.
-     *
-     * @param student the student to notify
-     * @param grade the published grade
-     */
     void gradePublished(Student student, Grade grade);
 }

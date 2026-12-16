@@ -5,11 +5,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 
 /**
- * The body of the creation of an exercise.
- *
- * @param title the title of the exercise, mandatory
- * @param description the description of the exercise
- * @param deadline the deadline, written as AAAA-MM-JJ
  * @param durationMinutes the duration of a timed exercise, in minutes
  * @param maxPoints the scale of the exercise, 20 by default
  * @param teacherId the teacher who owns the exercise

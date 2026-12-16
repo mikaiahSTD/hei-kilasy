@@ -20,9 +20,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The HTTP side of the exercises: a teacher publishes them, a student starts the timed ones.
- */
 @RestController
 public class ExerciseController {
 
