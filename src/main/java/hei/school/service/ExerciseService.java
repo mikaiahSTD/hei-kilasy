@@ -52,8 +52,8 @@ public class ExerciseService {
      * @param maxPoints the scale of the exercise, 20 by default
      * @throws InvalidRequestException when the exercise is not complete or not valid
      */
-    public Exercise create(String title, String description, String deadline, Integer durationMinutes,
-                           Double maxPoints, Long teacherId) {
+    public Exercise publish(String title, String description, String deadline, Integer durationMinutes,
+                            Double maxPoints, Long teacherId) {
         if (title == null || title.trim().isEmpty()) {
             throw new InvalidRequestException("Le titre est obligatoire");
         }
@@ -72,7 +72,7 @@ public class ExerciseService {
         // TODO: get the logged-in teacher once authentication exists
         long owner = teacherId == null ? DEFAULT_TEACHER_ID : teacherId;
 
-        long exerciseId = exerciseRepository.insert(owner, title, description, scale, parsedDeadline,
+        long exerciseId = exerciseRepository.publish(owner, title, description, scale, parsedDeadline,
                 durationMinutes);
         return new Exercise(exerciseId, owner, title, description, scale, parsedDeadline, durationMinutes);
     }

@@ -24,13 +24,11 @@ public interface Exercises {
     Optional<Exercise> findById(long exerciseId);
 
     /**
-     * Publishes an exercise and gives its identifier.
-     *
      * @param durationMinutes the duration of a timed exercise, in minutes
      * @return the identifier of the published exercise
      */
-    long insert(long teacherId, String title, String description, BigDecimal maxPoints, LocalDate deadline,
-                Integer durationMinutes);
+    long publish(long teacherId, String title, String description, BigDecimal maxPoints, LocalDate deadline,
+                 Integer durationMinutes);
 
     /**
      * @return the moment of the start, empty when the student did not start the exercise

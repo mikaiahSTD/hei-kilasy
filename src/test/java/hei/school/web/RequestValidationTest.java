@@ -150,7 +150,7 @@ class RequestValidationTest {
     @Test
     @DisplayName("the future deadline stays a business rule decided by the exercise service")
     void leavesFutureDeadlineToTheExerciseService() throws Exception {
-        when(exerciseService.create("Titre", null, "2020-01-01", null, null, null))
+        when(exerciseService.publish("Titre", null, "2020-01-01", null, null, null))
                 .thenThrow(new InvalidRequestException("L'échéance doit être dans le futur"));
 
         mockMvc.perform(post("/exercises")
@@ -160,7 +160,7 @@ class RequestValidationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("L'échéance doit être dans le futur"));
 
-        verify(exerciseService).create("Titre", null, "2020-01-01", null, null, null);
+        verify(exerciseService).publish("Titre", null, "2020-01-01", null, null, null);
     }
 
     private void expectBadRequest(String path, String body, String expectedError) throws Exception {

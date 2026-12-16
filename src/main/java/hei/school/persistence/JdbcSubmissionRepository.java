@@ -93,12 +93,11 @@ public class JdbcSubmissionRepository implements GradeableSubmissions, Submissio
     }
 
     /**
-     * Records a submission and gives its identifier.
-     *
      * @return the identifier of the recorded submission
      */
     @Override
-    public long insert(long exerciseId, long studentId, String content, String repoUrl, LocalDateTime submittedAt) {
+    public long recordSubmission(long exerciseId, long studentId, String content, String repoUrl,
+                                 LocalDateTime submittedAt) {
         Long submissionId = jdbcTemplate.queryForObject(
                 "INSERT INTO submission (exercise_id, student_id, content, repo_url, submitted_at) "
                         + "VALUES (?, ?, ?, ?, ?) RETURNING id",

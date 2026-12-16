@@ -1067,3 +1067,73 @@ Javadoc or comment are listed at the end of this section.
 | `V2__seed_demo_data.sql` | `-- Realign the sequences after inserting explicit ids` | keep | Why the sequence reset runs after explicit id inserts. |
 
 Files with no comments at all: `KilasyApplication.java` and `V1__create_schema.sql`.
+
+## 15. Step 2 — restating comments removed, kept contracts verified
+
+Commit `c629f3c` applied the **remove** and **keep** verdicts of the inventory. The removed comments
+were the exception, record, controller, DTO and method Javadoc that only repeated names, types or
+messages, plus the trivial `@param`/`@return` tags. Kept comments were checked against the
+implementation before staying; four of them had to be corrected or completed:
+
+1. `ExportedGrade`: "A graded submission" was inaccurate because ungraded submissions are exported
+   with `rawPoints == null`; corrected to "A submission, as the registrar's office needs it...".
+2. `TranscriptEntry`: the paragraph "The fields that do not apply to the line are absent, not null"
+   described the JSON DTO, not the domain record. Removed from `TranscriptEntry`; the contract stays
+   on `TranscriptLineResponse`, where `@JsonInclude(NON_NULL)` makes it true.
+3. `GradingService`: the class Javadoc claimed "The notification never fails the grading", which the
+   service does not enforce for arbitrary notifiers. The exact contract is kept on `grade()`:
+   "Computes the grade of a submission, saves it, then notifies the student." The mail-failure
+   contract remains on `EmailGradeNotifier` and its catch comment.
+4. `GradesExportService.formatSubmittedAt`: corrected because the implementation always writes a
+   dot and at least `0` (`2026-11-09 18:00:00.0` in `GradesExportServiceTest`), not only when a
+   fraction exists. Also completed the CSV formatting wording on `noteOf`.
+
+Ordering contracts were checked against the SQL and stated where they add information:
+`ExportedGrades.findAll` / `JdbcGradesExportRepository` (`ORDER BY st.full_name, e.deadline`),
+`StudentSubmissions.findByStudent` / `JdbcTranscriptRepository` (`ORDER BY e.deadline`), alongside
+the existing orderings on exercises and students. The inaccurate "submission to grade" wording of
+`SubmissionNotFoundException` was removed with its restating Javadoc.
+
+`mvn -B clean verify` after Step 2: **151 tests, 0 failures, 0 errors, BUILD SUCCESS**.
+
+## 16. Step 3 — names revealed by the comments
+
+Commit the Step 3 change (this commit) renamed only internal Java methods; no route, JSON field,
+field type, validation message or HTTP status changed.
+
+| Old name | New name | Where | Why |
+| --- | --- | --- | --- |
+| `Exercises.insert(...)` | `Exercises.publish(...)` | `service/Exercises.java` | Documented "Publishes an exercise and gives its identifier": `insert` named the SQL detail, not the domain operation. |
+| `JdbcExerciseRepository.insert(...)` | `JdbcExerciseRepository.publish(...)` | `persistence/JdbcExerciseRepository.java` | Same port implementation. |
+| `ExerciseService.create(...)` | `ExerciseService.publish(...)` | `service/ExerciseService.java`, `web/ExerciseController.java`, `ExerciseServiceTest`, `RequestValidationTest` | The service operation is publishing an exercise; the Javadoc said "Publishes an exercise". |
+| `Submissions.insert(...)` | `Submissions.recordSubmission(...)` | `service/Submissions.java` | Documented "Records a submission and gives its identifier": `insert` named persistence, not the operation. |
+| `JdbcSubmissionRepository.insert(...)` | `JdbcSubmissionRepository.recordSubmission(...)` | `persistence/JdbcSubmissionRepository.java` | Same port implementation. |
+| `FakeSubmissions.insert(...)` | `FakeSubmissions.recordSubmission(...)` | test fake | Keeps the test double implementing the renamed port. |
+
+After the renames, the one-line summaries "Publishes an exercise and gives its identifier." and
+"Records a submission and gives its identifier." only repeated the new names; they were removed and
+the informative tags (`durationMinutes` unit, `content`/`repoUrl` meanings, identifier return) stay.
+
+## 17. Final verification
+
+Final command on `2026-12-16` on branch `main` (after the inventory commit `19c8d9c`, the comment
+removal commit `c629f3c` and the Step 3 commit):
+
+```
+mvn -B clean verify
+```
+
+Real result:
+
+```
+[INFO] Tests run: 151, Failures: 0, Errors: 0, Skipped: 0
+[INFO] All coverage checks have been met.
+[INFO] BUILD SUCCESS
+```
+
+- 151 tests, 0 failures, 0 errors, 0 skipped;
+- JaCoCo line coverage 565/574 = 98,4 % (70 % gate met); branch coverage 138/164 = 84,1 %;
+- Flyway applied the 2 migrations on the fresh PostgreSQL 17 test database.
+
+No behavior, route, JSON field, field type, validation message or HTTP status was changed. Nothing
+was pushed.

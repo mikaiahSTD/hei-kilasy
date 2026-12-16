@@ -41,7 +41,7 @@ public class ExerciseController {
 
     @PostMapping("/exercises")
     public ResponseEntity<ExerciseCreatedResponse> create(@Valid @RequestBody ExerciseRequest request) {
-        Exercise exercise = exerciseService.create(request.title(), request.description(), request.deadline(),
+        Exercise exercise = exerciseService.publish(request.title(), request.description(), request.deadline(),
                 request.durationMinutes(), request.maxPoints(), request.teacherId());
 
         return ResponseEntity.status(201).body(ExerciseCreatedResponse.from(exercise));

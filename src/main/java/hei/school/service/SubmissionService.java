@@ -68,7 +68,8 @@ public class SubmissionService {
         checkCountdown(exercise, studentId, submittedAt);
         boolean late = exercise.window().isLate(submittedAt);
 
-        long submissionId = submissionRepository.insert(exerciseId, studentId, content, repoUrl, submittedAt);
+        long submissionId = submissionRepository.recordSubmission(exerciseId, studentId, content, repoUrl,
+                submittedAt);
         return new SubmissionReceipt(submissionId, submittedAt, late);
     }
 

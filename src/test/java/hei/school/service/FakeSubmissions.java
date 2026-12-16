@@ -38,7 +38,8 @@ final class FakeSubmissions implements Submissions {
     }
 
     @Override
-    public long insert(long exerciseId, long studentId, String content, String repoUrl, LocalDateTime submittedAt) {
+    public long recordSubmission(long exerciseId, long studentId, String content, String repoUrl,
+                                 LocalDateTime submittedAt) {
         long submissionId = nextSubmissionId++;
         Exercise exercise = exercises.get(exerciseId);
         Submission submission =

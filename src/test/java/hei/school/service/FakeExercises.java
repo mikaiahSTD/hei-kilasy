@@ -46,8 +46,8 @@ final class FakeExercises implements Exercises {
     }
 
     @Override
-    public long insert(long teacherId, String title, String description, BigDecimal maxPoints, LocalDate deadline,
-                       Integer durationMinutes) {
+    public long publish(long teacherId, String title, String description, BigDecimal maxPoints, LocalDate deadline,
+                        Integer durationMinutes) {
         long exerciseId = nextExerciseId++;
         exercises.put(exerciseId,
                 new Exercise(exerciseId, teacherId, title, description, maxPoints, deadline, durationMinutes));

@@ -17,13 +17,12 @@ public interface Submissions {
     boolean existsFor(long exerciseId, long studentId);
 
     /**
-     * Records a submission and gives its identifier.
-     *
      * @param content the code of the student
      * @param repoUrl the link to the repository of the student
      * @return the identifier of the recorded submission
      */
-    long insert(long exerciseId, long studentId, String content, String repoUrl, LocalDateTime submittedAt);
+    long recordSubmission(long exerciseId, long studentId, String content, String repoUrl,
+                          LocalDateTime submittedAt);
 
     /**
      * @return the submission, empty when it does not exist

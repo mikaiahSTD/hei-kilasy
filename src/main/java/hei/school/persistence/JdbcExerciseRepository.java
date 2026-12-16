@@ -64,14 +64,12 @@ public class JdbcExerciseRepository implements Exercises {
     }
 
     /**
-     * Publishes an exercise and gives its identifier.
-     *
      * @param durationMinutes the duration of a timed exercise, in minutes
      * @return the identifier of the published exercise
      */
     @Override
-    public long insert(long teacherId, String title, String description, BigDecimal maxPoints, LocalDate deadline,
-                       Integer durationMinutes) {
+    public long publish(long teacherId, String title, String description, BigDecimal maxPoints, LocalDate deadline,
+                        Integer durationMinutes) {
         Long exerciseId = jdbcTemplate.queryForObject(
                 "INSERT INTO exercise (teacher_id, title, description, max_points, deadline, duration_minutes) "
                         + "VALUES (?, ?, ?, ?, ?, ?) RETURNING id",

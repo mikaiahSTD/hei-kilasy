@@ -62,7 +62,7 @@ class ExerciseServiceTest {
     void publishesAnExerciseWithTheDefaultScale() {
         LocalDate tomorrow = LocalDate.now().plusDays(1);
 
-        Exercise published = exerciseService.create("Tri à bulles", "Implémenter le tri à bulles",
+        Exercise published = exerciseService.publish("Tri à bulles", "Implémenter le tri à bulles",
                 tomorrow.toString(), null, null, null);
 
         assertThat(published.title()).isEqualTo("Tri à bulles");
@@ -78,7 +78,7 @@ class ExerciseServiceTest {
     void publishesAnExerciseWithItsOwnScaleAndTeacher() {
         LocalDate tomorrow = LocalDate.now().plusDays(1);
 
-        Exercise published = exerciseService.create("Quiz Java", "Répondre au quiz", tomorrow.toString(),
+        Exercise published = exerciseService.publish("Quiz Java", "Répondre au quiz", tomorrow.toString(),
                 30, 10.0, 7L);
 
         assertThat(published.maxPoints()).isEqualByComparingTo("10");
@@ -91,7 +91,7 @@ class ExerciseServiceTest {
     void refusesAnExerciseWithoutTitle() {
         String deadline = LocalDate.now().plusDays(1).toString();
 
-        assertThatThrownBy(() -> exerciseService.create(" ", "description", deadline, null, null, null))
+        assertThatThrownBy(() -> exerciseService.publish(" ", "description", deadline, null, null, null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("Le titre est obligatoire");
     }
@@ -99,7 +99,7 @@ class ExerciseServiceTest {
     @Test
     @DisplayName("an exercise without deadline and without duration is refused")
     void refusesAnExerciseWithoutDeadlineNorDuration() {
-        assertThatThrownBy(() -> exerciseService.create("Titre", "description", null, null, null, null))
+        assertThatThrownBy(() -> exerciseService.publish("Titre", "description", null, null, null, null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("minutes");
     }
@@ -107,7 +107,7 @@ class ExerciseServiceTest {
     @Test
     @DisplayName("a malformed deadline is refused")
     void refusesAMalformedDeadline() {
-        assertThatThrownBy(() -> exerciseService.create("Titre", "description", "10/11/2026", null, null, null))
+        assertThatThrownBy(() -> exerciseService.publish("Titre", "description", "10/11/2026", null, null, null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("L'échéance doit être au format AAAA-MM-JJ");
     }
@@ -117,7 +117,7 @@ class ExerciseServiceTest {
     void refusesADeadlineInThePast() {
         String deadline = LocalDate.now().minusDays(1).toString();
 
-        assertThatThrownBy(() -> exerciseService.create("Titre", "description", deadline, null, null, null))
+        assertThatThrownBy(() -> exerciseService.publish("Titre", "description", deadline, null, null, null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("L'échéance doit être dans le futur");
     }
@@ -127,7 +127,7 @@ class ExerciseServiceTest {
     void refusesANonPositiveDuration() {
         String deadline = LocalDate.now().plusDays(1).toString();
 
-        assertThatThrownBy(() -> exerciseService.create("Titre", "description", deadline, 0, null, null))
+        assertThatThrownBy(() -> exerciseService.publish("Titre", "description", deadline, 0, null, null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("La durée doit être positive");
     }
@@ -137,7 +137,7 @@ class ExerciseServiceTest {
     void refusesANonPositiveScale() {
         String deadline = LocalDate.now().plusDays(1).toString();
 
-        assertThatThrownBy(() -> exerciseService.create("Titre", "description", deadline, null, 0.0, null))
+        assertThatThrownBy(() -> exerciseService.publish("Titre", "description", deadline, null, 0.0, null))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("Le barème doit être positif");
     }
