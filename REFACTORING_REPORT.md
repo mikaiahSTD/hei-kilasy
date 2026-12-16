@@ -489,3 +489,41 @@ Tests added in `hei.school.web.ApiExceptionHandlerTest` (12 tests, no Spring con
   exception to `500` with the same `{"error": "..."}` shape.
 
 All 127 previous tests still pass; the new tests do not need a database nor a mail server.
+
+### 12.4 Step 4 — Bean Validation at the request boundary
+
+The request records now declare the input shape rules that are known at the boundary, and the four
+handlers validate them with `@Valid`:
+
+| Request record | Annotations added | Handler |
+| --- | --- | --- |
+| `ExerciseController.ExerciseRequest` (`:40-55`) | `@NotBlank` title, `@Pattern` `AAAA-MM-JJ` deadline, `@Positive` durationMinutes, `@Positive` maxPoints | `ExerciseController.create` (`:109`) |
+| `ExerciseController.ExerciseStartRequest` (`:83-85`) | `@NotNull` studentId | `ExerciseController.start` (`:120`) |
+| `SubmissionController.SubmissionRequest` (`:42-46`) | `@NotNull` studentId | `SubmissionController.submit` (`:73-74`) |
+| `GradingController.GradeRequest` (`:33-36`) | `@NotNull` points | `GradingController.grade` (`:51`) |
+
+`ApiExceptionHandler` has one new mapping, `MethodArgumentNotValidException` (`:41-49`): it returns
+`400` and the first field-error message in the same `{"error": "..."}` shape. The annotation messages
+are exactly the existing API messages, so no existing response changed.
+
+What was deliberately **not** annotated, and why:
+
+- **the range of `points`** (`0 <= points <= maxPoints`): the upper bound depends on the exercise
+  scale (`GradingService.java:57-62`). A fixed DTO annotation would either lie for an exercise out
+  of 20 or duplicate a business rule; it stays in `GradingService` / `InvalidGradeException`;
+- **the deadline must be in the future**: it depends on the current date and is a business decision
+  (`ExerciseService.java:145-147`), not a syntax check; `@Pattern` only rejects a malformed shape;
+- **"a deadline or a duration is required"** and **"code or a GitHub link is required"**:
+  cross-field business rules (`ExerciseService.java:77-80`, `SubmissionService.java:65-70`);
+- **the GitHub link prefix**: a business rule on the link (`SubmissionService.java:68-70`);
+- **the service-side checks**: they remain in place as the authoritative business checks for direct
+  calls (and for the cases above); Bean Validation only rejects malformed input before the service.
+  The `studentId`/`points`/`title` presence checks that also exist in the services are intentional
+  double protection at the two boundaries, not a second business rule.
+
+Tests added in `hei.school.web.RequestValidationTest` (9 tests, standalone MockMvc with mocks) prove
+that each DTO rule rejects with the expected status/message and that the service is not called, and
+that the points range and the future-deadline rule still reach the services and are answered by
+their domain exceptions. Two more tests in `ApiExceptionHandlerTest` cover the
+`MethodArgumentNotValidException` mapping and its generic fallback. `mvn -B clean verify` after
+this step: **151 tests, 0 failures, 0 errors, BUILD SUCCESS**.

@@ -29,10 +29,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.MethodParameter;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -68,6 +72,34 @@ class ApiExceptionHandlerTest {
                 handler.onUnreadableBody(new HttpMessageNotReadableException("bad JSON", null));
 
         assertMapping(response, 400, "Le corps de la requête est invalide");
+    }
+
+    @Test
+    @DisplayName("an invalid request body is answered with 400 and the first validation message")
+    void mapsInvalidBody() throws Exception {
+        MethodParameter parameter = new MethodParameter(
+                ApiExceptionHandlerTest.class.getDeclaredMethod("handlerMethod", String.class), 0);
+        BeanPropertyBindingResult bindingResult = new BeanPropertyBindingResult(new Object(), "request");
+        bindingResult.addError(new FieldError("request", "title", "Le titre est obligatoire"));
+        MethodArgumentNotValidException invalidBody =
+                new MethodArgumentNotValidException(parameter, bindingResult);
+
+        ResponseEntity<ErrorResponse> response = handler.onInvalidBody(invalidBody);
+
+        assertMapping(response, 400, "Le titre est obligatoire");
+    }
+
+    @Test
+    @DisplayName("an invalid body without a field message falls back to a generic 400")
+    void mapsInvalidBodyWithoutFieldMessage() throws Exception {
+        MethodParameter parameter = new MethodParameter(
+                ApiExceptionHandlerTest.class.getDeclaredMethod("handlerMethod", String.class), 0);
+        MethodArgumentNotValidException invalidBody =
+                new MethodArgumentNotValidException(parameter, new BeanPropertyBindingResult(new Object(), "request"));
+
+        ResponseEntity<ErrorResponse> response = handler.onInvalidBody(invalidBody);
+
+        assertMapping(response, 400, "Requête invalide");
     }
 
     @Test
@@ -181,6 +213,10 @@ class ApiExceptionHandlerTest {
     private void assertMapping(ResponseEntity<ErrorResponse> response, int status, String message) {
         assertThat(response.getStatusCode().value()).isEqualTo(status);
         assertThat(response.getBody()).isEqualTo(new ErrorResponse(message));
+    }
+
+    @SuppressWarnings("unused")
+    private void handlerMethod(String value) {
     }
 
     @RestController

@@ -8,12 +8,15 @@ import hei.school.domain.ExerciseTimeExpiredException;
 import hei.school.domain.InvalidGradeException;
 import hei.school.domain.InvalidRequestException;
 import hei.school.domain.StudentNotFoundException;
+import java.util.Objects;
+
 import hei.school.domain.SubmissionNotFoundException;
 
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -33,6 +36,16 @@ public class ApiExceptionHandler {
     public ResponseEntity<ErrorResponse> onUnreadableBody(HttpMessageNotReadableException unreadableBody) {
         log.warn("Corps de requête illisible : {}", unreadableBody.getMessage());
         return ResponseEntity.badRequest().body(new ErrorResponse("Le corps de la requête est invalide"));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> onInvalidBody(MethodArgumentNotValidException invalidBody) {
+        String message = invalidBody.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getDefaultMessage())
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse("Requête invalide");
+        return ResponseEntity.badRequest().body(new ErrorResponse(message));
     }
 
     @ExceptionHandler(InvalidRequestException.class)

@@ -4,6 +4,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+
 import hei.school.domain.Exercise;
 import hei.school.domain.ExerciseStart;
 import hei.school.service.ExerciseService;
@@ -38,11 +44,12 @@ public class ExerciseController {
      * @param teacherId the teacher who owns the exercise
      */
     public record ExerciseRequest(
-            String title,
+            @NotBlank(message = "Le titre est obligatoire") String title,
             String description,
+            @Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}", message = "L'échéance doit être au format AAAA-MM-JJ")
             String deadline,
-            Integer durationMinutes,
-            Double maxPoints,
+            @Positive(message = "La durée doit être positive") Integer durationMinutes,
+            @Positive(message = "Le barème doit être positif") Double maxPoints,
             Long teacherId) {
     }
 
@@ -73,7 +80,8 @@ public class ExerciseController {
     /**
      * The body of the start of a timed exercise.
      */
-    public record ExerciseStartRequest(Long studentId) {
+    public record ExerciseStartRequest(
+            @NotNull(message = "studentId est obligatoire") Long studentId) {
     }
 
     /**
@@ -98,7 +106,7 @@ public class ExerciseController {
     }
 
     @PostMapping("/exercises")
-    public ResponseEntity<ExerciseCreatedResponse> create(@RequestBody ExerciseRequest request) {
+    public ResponseEntity<ExerciseCreatedResponse> create(@Valid @RequestBody ExerciseRequest request) {
         Exercise exercise = exerciseService.create(request.title(), request.description(), request.deadline(),
                 request.durationMinutes(), request.maxPoints(), request.teacherId());
 
@@ -109,7 +117,7 @@ public class ExerciseController {
 
     @PostMapping("/exercises/{id}/start")
     public ResponseEntity<ExerciseStartResponse> start(@PathVariable long id,
-                                                       @RequestBody ExerciseStartRequest request) {
+                                                       @Valid @RequestBody ExerciseStartRequest request) {
         ExerciseStart start = exerciseService.start(id, request.studentId());
 
         return ResponseEntity.status(start.newlyStarted() ? 201 : 200).body(new ExerciseStartResponse(

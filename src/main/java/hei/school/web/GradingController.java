@@ -1,5 +1,8 @@
 package hei.school.web;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+
 import hei.school.domain.Grade;
 import hei.school.service.GradingService;
 
@@ -27,7 +30,9 @@ public class GradingController {
      * @param points the points given by the teacher, on the scale of the exercise
      * @param feedback the comment of the teacher
      */
-    public record GradeRequest(Double points, String feedback) {
+    public record GradeRequest(
+            @NotNull(message = "points est obligatoire") Double points,
+            String feedback) {
     }
 
     /**
@@ -43,7 +48,7 @@ public class GradingController {
     }
 
     @PutMapping("/submissions/{id}/grade")
-    public ResponseEntity<GradeResponse> grade(@PathVariable long id, @RequestBody GradeRequest request) {
+    public ResponseEntity<GradeResponse> grade(@PathVariable long id, @Valid @RequestBody GradeRequest request) {
         Grade grade = gradingService.grade(id, request.points(), request.feedback());
 
         return ResponseEntity.ok(new GradeResponse(

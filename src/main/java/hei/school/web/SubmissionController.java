@@ -2,6 +2,9 @@ package hei.school.web;
 
 import java.time.LocalDateTime;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import hei.school.domain.Exercise;
@@ -36,7 +39,10 @@ public class SubmissionController {
      * @param content the code of the student
      * @param repoUrl the link to the repository of the student
      */
-    public record SubmissionRequest(Long studentId, String content, String repoUrl) {
+    public record SubmissionRequest(
+            @NotNull(message = "studentId est obligatoire") Long studentId,
+            String content,
+            String repoUrl) {
     }
 
     /**
@@ -64,7 +70,8 @@ public class SubmissionController {
     }
 
     @PostMapping("/exercises/{id}/submissions")
-    public ResponseEntity<SubmissionResponse> submit(@PathVariable long id, @RequestBody SubmissionRequest request) {
+    public ResponseEntity<SubmissionResponse> submit(@PathVariable long id,
+                                                     @Valid @RequestBody SubmissionRequest request) {
         SubmissionReceipt receipt = submissionService.submit(id, request.studentId(), request.content(),
                 request.repoUrl());
         String message = receipt.late()
