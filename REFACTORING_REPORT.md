@@ -652,3 +652,50 @@ No route, success JSON, error JSON shape or intended HTTP status was changed.
   with `data.sql`, to keep the demo and test behavior identical.
 
 Nothing was pushed; the branch `refactor/clean-code-and-design` exists only locally.
+
+---
+
+# Part C — One role per file: controllers and HTTP records
+
+This part follows the third `PROMPT.md`: controllers must contain only routes and the HTTP/service
+translation, and every request and response record must live in its own file.
+
+## 13. Controllers and HTTP records
+
+### 13.1 Step 1 — inventory of controllers declaring nested records
+
+Audited commit: `592c92e` on branch `main`. Every controller in `hei.school.web` was inspected:
+
+| Controller | Nested records | Lines |
+| --- | --- | --- |
+| `ExerciseController` | `ExerciseRequest` | `:46-54` |
+| | `ExerciseResponse` | `:59-67` |
+| | `ExerciseCreatedResponse` | `:72-78` |
+| | `ExerciseStartRequest` | `:83-85` |
+| | `ExerciseStartResponse` | `:90-96` |
+| `SubmissionController` | `SubmissionRequest` | `:42-46` |
+| | `SubmissionResponse` | `:51-52` |
+| | `SubmissionDetails` | `:59-70` |
+| `GradingController` | `GradeRequest` | `:33-36` |
+| | `GradeResponse` | `:41-48` |
+| `StudentController` | `StudentSummary` | `:45-52` |
+| | `TranscriptResponse` | `:57-64` |
+| | `TranscriptLineResponse` | `:71-81` |
+| `GradesExportController` | none — it only returns CSV text | — |
+
+Findings:
+
+- **Thirteen nested records** are declared inside four controllers. Four are request records
+  (`ExerciseRequest`, `ExerciseStartRequest`, `SubmissionRequest`, `GradeRequest`) and nine are
+  response records (`ExerciseResponse`, `ExerciseCreatedResponse`, `ExerciseStartResponse`,
+  `SubmissionResponse`, `SubmissionDetails`, `GradeResponse`, `StudentSummary`,
+  `TranscriptResponse`, `TranscriptLineResponse`).
+- The validation annotations currently live on the request records (`@NotBlank`, `@Pattern`,
+  `@NotNull`, `@Positive`) and the JSON annotations on some response records (`@JsonProperty`,
+  `@JsonInclude`); their Javadoc documents the API fields.
+- `ExerciseController` also owns two domain-to-response mappings: `responseOf(Exercise)` for
+  `ExerciseResponse` and inline construction for the other responses. `SubmissionController`,
+  `GradingController` and `StudentController` construct their response records inline.
+- `ErrorResponse` is already a top-level record, but it still sits at the root of `hei.school.web`
+  next to the controllers and the exception handler instead of with the other response records.
+  It is used only by `ApiExceptionHandler` and its test.
