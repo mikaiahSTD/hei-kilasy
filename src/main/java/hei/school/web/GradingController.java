@@ -28,13 +28,6 @@ public class GradingController {
     @PutMapping("/submissions/{id}/grade")
     public ResponseEntity<GradeResponse> grade(@PathVariable long id, @Valid @RequestBody GradeRequest request) {
         Grade grade = gradingService.grade(id, request.points(), request.feedback());
-
-        return ResponseEntity.ok(new GradeResponse(
-                grade.submissionId(),
-                grade.rawPoints().doubleValue(),
-                grade.maxPoints().doubleValue(),
-                grade.gradeOutOf20().doubleValue(),
-                grade.late(),
-                grade.feedback()));
+        return ResponseEntity.ok(GradeResponse.from(grade));
     }
 }

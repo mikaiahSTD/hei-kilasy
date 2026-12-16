@@ -2,6 +2,8 @@ package hei.school.web.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import hei.school.domain.Student;
+
 /**
  * A student of the school, as listed by the API.
  *
@@ -19,4 +21,14 @@ public record StudentSummary(
         String email,
         String phone,
         String cohort) {
+
+    public static StudentSummary from(Student student) {
+        return new StudentSummary(
+                student.id(),
+                student.reference(),
+                student.fullName(),
+                student.email(),
+                student.phone(),
+                student.cohort());
+    }
 }

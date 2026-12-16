@@ -2,8 +2,6 @@ package hei.school.web;
 
 import jakarta.validation.Valid;
 
-import hei.school.domain.Exercise;
-import hei.school.domain.Submission;
 import hei.school.domain.SubmissionReceipt;
 import hei.school.domain.SubmissionReview;
 import hei.school.service.SubmissionService;
@@ -35,33 +33,12 @@ public class SubmissionController {
                                                      @Valid @RequestBody SubmissionRequest request) {
         SubmissionReceipt receipt = submissionService.submit(id, request.studentId(), request.content(),
                 request.repoUrl());
-        String message = receipt.late()
-                ? "Soumission enregistrée, mais en retard"
-                : "Soumission enregistrée";
-        return ResponseEntity.status(201).body(new SubmissionResponse(
-                receipt.id(), receipt.submittedAt(), receipt.late(), message));
+        return ResponseEntity.status(201).body(SubmissionResponse.from(receipt));
     }
 
     @GetMapping("/submissions/{id}")
     public ResponseEntity<SubmissionDetails> get(@PathVariable long id) {
         SubmissionReview review = submissionService.read(id);
-        Submission submission = review.submission();
-        Exercise exercise = review.exercise();
-
-        Double rawPoints = review.isGraded() ? submission.rawPoints().doubleValue() : null;
-        Double grade = review.isGraded() ? review.gradeOutOf20().doubleValue() : null;
-        String feedback = review.isGraded() ? submission.feedback() : null;
-
-        return ResponseEntity.ok(new SubmissionDetails(
-                submission.id(),
-                exercise.title(),
-                submission.studentId(),
-                submission.content(),
-                submission.repoUrl(),
-                submission.submittedAt(),
-                review.late(),
-                rawPoints,
-                grade,
-                feedback));
+        return ResponseEntity.ok(SubmissionDetails.from(review));
     }
 }

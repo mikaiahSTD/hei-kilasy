@@ -34,12 +34,12 @@ public class ExerciseController {
 
     @GetMapping("/exercises")
     public List<ExerciseResponse> list() {
-        return exerciseService.list().stream().map(this::responseOf).toList();
+        return exerciseService.list().stream().map(ExerciseResponse::from).toList();
     }
 
     @GetMapping("/exercises/{id}")
     public ResponseEntity<ExerciseResponse> get(@PathVariable long id) {
-        return ResponseEntity.ok(responseOf(exerciseService.read(id)));
+        return ResponseEntity.ok(ExerciseResponse.from(exerciseService.read(id)));
     }
 
     @PostMapping("/exercises")
@@ -47,9 +47,7 @@ public class ExerciseController {
         Exercise exercise = exerciseService.create(request.title(), request.description(), request.deadline(),
                 request.durationMinutes(), request.maxPoints(), request.teacherId());
 
-        return ResponseEntity.status(201).body(new ExerciseCreatedResponse(
-                exercise.id(), exercise.title(), exercise.maxPoints().doubleValue(), exercise.deadline(),
-                exercise.durationMinutes()));
+        return ResponseEntity.status(201).body(ExerciseCreatedResponse.from(exercise));
     }
 
     @PostMapping("/exercises/{id}/start")
@@ -57,18 +55,6 @@ public class ExerciseController {
                                                        @Valid @RequestBody ExerciseStartRequest request) {
         ExerciseStart start = exerciseService.start(id, request.studentId());
 
-        return ResponseEntity.status(start.newlyStarted() ? 201 : 200).body(new ExerciseStartResponse(
-                start.exerciseId(), start.studentId(), start.startedAt(), start.durationMinutes(), start.endsAt()));
-    }
-
-    private ExerciseResponse responseOf(Exercise exercise) {
-        return new ExerciseResponse(
-                exercise.id(),
-                exercise.teacherId(),
-                exercise.title(),
-                exercise.description(),
-                exercise.maxPoints().doubleValue(),
-                exercise.deadline(),
-                exercise.durationMinutes());
+        return ResponseEntity.status(start.newlyStarted() ? 201 : 200).body(ExerciseStartResponse.from(start));
     }
 }

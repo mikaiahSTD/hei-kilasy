@@ -6,6 +6,8 @@ import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import hei.school.domain.TranscriptEntry;
+
 /**
  * One line of the transcript: an exercise and what the student did with it.
  *
@@ -21,4 +23,17 @@ public record TranscriptLineResponse(
         String status,
         BigDecimal grade,
         @JsonInclude(JsonInclude.Include.NON_NULL) String feedback) {
+
+    public static TranscriptLineResponse from(TranscriptEntry entry) {
+        return new TranscriptLineResponse(
+                entry.exercise(),
+                entry.deadline(),
+                entry.durationMinutes(),
+                entry.submittedAt(),
+                entry.late(),
+                entry.timeUsedMinutes(),
+                entry.status(),
+                entry.grade(),
+                entry.feedback());
+    }
 }
