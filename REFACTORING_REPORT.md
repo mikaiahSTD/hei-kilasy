@@ -527,3 +527,23 @@ that the points range and the future-deadline rule still reach the services and 
 their domain exceptions. Two more tests in `ApiExceptionHandlerTest` cover the
 `MethodArgumentNotValidException` mapping and its generic fallback. `mvn -B clean verify` after
 this step: **151 tests, 0 failures, 0 errors, BUILD SUCCESS**.
+
+### 12.5 Step 5 — package layout review
+
+The packages are already the five target packages of the prompt plus the Spring Boot entry point:
+
+| Package | Contents | Direction of dependencies |
+| --- | --- | --- |
+| `hei.school` | `KilasyApplication` only | starts Spring |
+| `hei.school.domain` | 26 types: records, pure rules (`Grades`, `FixedDeadline`, `TimeLimit`, `SubmissionWindow`), the nine business exceptions | depends on Java/JDK only; no Spring, web, persistence or notification import |
+| `hei.school.service` | 6 services and 7 ports written in the business vocabulary (`GradeNotifier`, `GradeableSubmissions`, `StudentSubmissions`, `ExportedGrades`, `Exercises`, `Students`, `Submissions`) | depends on `domain`; Spring stereotype annotations only |
+| `hei.school.persistence` | 5 JDBC repositories implementing the ports | depends on `service` ports and `domain`; owns `JdbcTemplate` and SQL |
+| `hei.school.notification` | `EmailGradeNotifier`, `SmsGradeNotifier` implementing `GradeNotifier` | depends on `service` port and `domain`; owns `JavaMailSender` and the channel content |
+| `hei.school.web` | 5 controllers, the request/response records nested in them, `ApiExceptionHandler`, `ErrorResponse` | depends on `service` and on `domain` types/exceptions; owns HTTP annotations and Bean Validation |
+
+`ApiExceptionHandler` was verified to be in `web` (not in `domain` or `service`), as required for HTTP
+translation. The request records are transport records (they now carry `jakarta.validation`
+annotations) and stay nested in their controllers; extracting each into a separate file would add
+files without adding a responsibility. The business exceptions are in `domain`; the web package is
+the only technical package that imports them for translation. No file was misplaced, and no new
+package was created (the prompt forbids nearly empty folders). No move was made in this step.
