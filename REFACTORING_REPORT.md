@@ -324,3 +324,118 @@ Real result:
   refactoring (checked by the characterization tests).
 
 Nothing was pushed: the branch `refactor/clean-code-and-design` exists only locally.
+
+---
+
+# Part B — Error handling and request validation campaign
+
+This part follows the second `PROMPT.md`: centralize the translation of errors to HTTP, make the
+expected business failures explicit, validate request input at the boundary and manage the schema
+with Flyway. The working tree already contained the `pom.xml` changes that add
+`spring-boot-starter-validation`, `spring-boot-starter-flyway`, `flyway-database-postgresql` and
+Lombok; they were committed first (`76e5343`) without changing the 127 green tests.
+
+## 12. Error handling and validation campaign
+
+### 12.1 Step 1 — inventory of current error production and translation
+
+Audited commit: `76e5343` (`refactor/clean-code-and-design`). The inventory below was taken before
+any change of this campaign.
+
+#### A. Exceptions thrown by the application
+
+All expected business failures are already explicit classes in `hei.school.domain`:
+
+| Exception (`src/main/java/hei/school/domain/...`) | Thrown at | Message |
+| --- | --- | --- |
+| `DuplicateSubmissionException` | `SubmissionService.java:78` | `Cet étudiant a déjà soumis cet exercice` |
+| `ExerciseNotFoundException` | `ExerciseService.java:57`, `SubmissionService.java:73` | `Exercice introuvable` |
+| `ExerciseNotStartedException` | `SubmissionService.java:126` | `Cet exercice est minuté : démarrez-le avec POST /exercises/{id}/start avant de soumettre` |
+| `ExerciseNotTimedException` | `ExerciseService.java:117` | `Cet exercice n'est pas minuté` |
+| `ExerciseTimeExpiredException` | `SubmissionService.java:129` | `Temps écoulé : l'exercice durait {n} minutes et a été démarré à {date}` |
+| `InvalidGradeException` | `GradingService.java:61` | `Les points doivent être entre 0 et {maxPoints}` |
+| `InvalidRequestException` | `ExerciseService.java:75,78,83,87,112,143,146`; `GradingService.java:50`; `SubmissionService.java:63,66,69` | specific user-facing messages (title, deadline, duration, scale, studentId, points, code/link, GitHub link) |
+| `StudentNotFoundException` | `ExerciseService.java:120`, `SubmissionService.java:75`, `TranscriptService.java:49` | `Étudiant introuvable` |
+| `SubmissionNotFoundException` | `GradingService.java:53`, `SubmissionService.java:98` | `Soumission introuvable` |
+
+The `orElseThrow` calls at `ExerciseService.java:57`, `GradingService.java:53`,
+`SubmissionService.java:73,98` and `TranscriptService.java:49` are the same domain exceptions.
+
+Technical/programming guards that are deliberately not business failures:
+
+| Guard | Where | Treatment |
+| --- | --- | --- |
+| `IllegalArgumentException` on invalid grading preconditions | `Grades.java:37,40,55,58` | programming contract of the pure rule |
+| `IllegalArgumentException` on invalid `TimeLimit` construction | `TimeLimit.java:21,24` | programming contract of the pure value |
+| `IllegalStateException` when `INSERT ... RETURNING id` returns null | `JdbcExerciseRepository.java:91`, `JdbcSubmissionRepository.java:129` | unexpected persistence anomaly |
+| `HttpMessageNotReadableException` | raised by Spring MVC when the JSON body cannot be deserialized (for example wrong field type) | translated at the web boundary |
+| `DateTimeParseException` | caught at `ExerciseService.java:142` and converted to `InvalidRequestException` at `:143` | expected malformed deadline |
+| `MailException` | caught at `EmailGradeNotifier.java:52` and logged at `:54` | notification failure must not fail an already saved grade |
+| `DataAccessException` family (database down, constraint violation, e.g. unknown `teacherId` foreign key) | not caught anywhere | unexpected technical failure; currently falls through to Spring Boot's default error handling |
+
+#### B. `try`/`catch` inventory
+
+Only two `try`/`catch` blocks exist in production code:
+
+1. `ExerciseService.parseDeadline` (`ExerciseService.java:140-144`): catches `DateTimeParseException`
+   only and throws `InvalidRequestException("L'échéance doit être au format AAAA-MM-JJ")`; it does
+   not catch `Exception`.
+2. `EmailGradeNotifier.gradePublished` (`EmailGradeNotifier.java:49-55`): catches `MailException`
+   only, logs a warning and lets the grading succeed.
+
+Controllers contain no `try`/`catch` and no error-building code: every controller either returns a
+success response or lets the exception propagate to `ApiExceptionHandler`.
+
+#### C. HTTP error translation inventory
+
+`ApiExceptionHandler` (`src/main/java/hei/school/web/ApiExceptionHandler.java`) is the single
+`@RestControllerAdvice`. It has ten handlers, all returning the same `{"error": "..."}` shape
+(`ErrorResponse.java:8`):
+
+| Handler | Exception | Status | Body |
+| --- | --- | --- | --- |
+| `:32-36` | `HttpMessageNotReadableException` | 400 | `Le corps de la requête est invalide` |
+| `:38-41` | `InvalidRequestException` | 400 | exception message |
+| `:43-46` | `InvalidGradeException` | 400 | exception message |
+| `:48-52` | `ExerciseNotTimedException` | 400 | exception message |
+| `:54-58` | `SubmissionNotFoundException` | 404 | exception message |
+| `:60-64` | `StudentNotFoundException` | 404 | exception message |
+| `:66-70` | `ExerciseNotFoundException` | 404 | exception message |
+| `:72-75` | `DuplicateSubmissionException` | 409 | exception message |
+| `:77-80` | `ExerciseNotStartedException` | 422 | exception message |
+| `:82-85` | `ExerciseTimeExpiredException` | 422 | exception message |
+
+Success response branches in controllers are not error branches:
+`ExerciseController.java:96-98,101-108,111-118`, `SubmissionController.java:67-75,78-91`,
+`GradingController.java:46-55`, `StudentController.java:97-107`,
+`GradesExportController.java:22-26`. There is no `ResponseEntity.status(4xx/5xx)` in a controller.
+
+#### D. Findings from the inventory
+
+1. **No catch-all translation.** `ApiExceptionHandler` has no `Exception.class` (or
+   `DataAccessException`) handler. An unexpected technical failure (database error, null returned by
+   a technical helper, `IllegalStateException`) bypasses the API error shape and is handled by
+   Spring Boot's default `/error` response, which is not the `{"error": "..."}` contract of the API
+   and logs outside the application advice. (Verified by reading all `@ExceptionHandler` methods;
+   the runtime behavior will be locked by a test in Step 3.)
+2. **Input validation is not at the boundary.** Request records (`ExerciseController.ExerciseRequest`
+   at `ExerciseController.java:40-47`, `ExerciseStartRequest` at `:76-77`,
+   `SubmissionController.SubmissionRequest` at `SubmissionController.java:39`,
+   `GradingController.GradeRequest` at `GradingController.java:30`) have no Bean Validation
+   annotations and the handlers have no `@Valid` (`ExerciseController.java:101,111-112`,
+   `SubmissionController.java:67`, `GradingController.java:46`). Missing fields, malformed date
+   syntax and non-positive numbers are therefore rejected only after entering the service
+   (`ExerciseService.java:74-88,111-113`, `GradingService.java:49-51`,
+   `SubmissionService.java:62-64`), with the transport still relying on hand-written checks.
+3. **Some request rules belong to the business and stay there.** The upper bound of `points`
+   depends on the exercise scale (`GradingService.java:57-62`), the deadline must be in the future
+   (`ExerciseService.java:145-147`), a deadline or a duration is required (`ExerciseService.java:77-80`),
+   and a submission needs code or a GitHub link (`SubmissionService.java:65-70`). These are not
+   fixed per-field format rules and must not be duplicated as fixed DTO annotations.
+4. **No duplicated controller error code to remove.** The earlier refactoring already moved all
+   error translation into `ApiExceptionHandler`; the only remaining controller-side success
+   branches are listed in §C. Step 3 therefore only needs to add the missing catch-all handler and
+   its tests.
+5. **The domain exceptions already exist.** The nine business exceptions required by Step 2 are
+   in `hei.school.domain` and are thrown by the services; no controller imports a domain exception,
+   and `ApiExceptionHandler` is the only web class that knows them. This will be confirmed in Step 2.
